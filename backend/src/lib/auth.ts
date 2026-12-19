@@ -15,6 +15,6 @@ export const auth  = betterAuth({
         enabled: true
     },
     trustedOrigins: [
-        process.env.AUTH_URL!
+        process.env.CLIENT_URL!
     ]
 })
