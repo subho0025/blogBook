@@ -12,6 +12,7 @@ export function AuthPage({signup}: {signup: boolean}){
     const [error, setError] = useState("");
     const title = signup ? "Create Account" : "Sign in";
     const [showPassword, setShowPassword] = useState(false);
+    const [success, setSuccess] = useState("");
 
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>){
         event.preventDefault();
@@ -27,6 +28,7 @@ export function AuthPage({signup}: {signup: boolean}){
         setBusy(true);
         setError("");
         setShowPassword(false);
+        setSuccess("");
         
         try{
             const result = signup ? await authClient.signUp.email({name, email, password})
@@ -35,6 +37,10 @@ export function AuthPage({signup}: {signup: boolean}){
             if(result.error){
                 setError(signup ? "Could not create your account. Recheck your details or try sign in."
                                 : "SignIn failed. Check your email and password."
+                );
+            }else{
+                setSuccess(signup ? "Account created successfully."
+                                  : "Signed in successfully."
                 );
             }
         }catch{
@@ -87,6 +93,7 @@ export function AuthPage({signup}: {signup: boolean}){
 
                         {signup && <p className="text-sm text-muted-foreground">Use at least 8 characters</p>}
                         {error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
+                        {success && <p className="text-sm text-green-500" role="status">{success}</p>}
 
                         <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={busy}>
                             {busy ? "please wait..." : title}

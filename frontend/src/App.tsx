@@ -1,5 +1,5 @@
 import { AuthPage } from "./pages/AuthPage";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 function App() {
 
@@ -8,8 +8,9 @@ function App() {
 
       <BrowserRouter>
         <Routes>
-          <Route path="/signup" element={<AuthPage signup={true} />} />
-          <Route path="/login" element={<AuthPage signup={false} />} />
+          <Route path="/signup" element={<AuthPage key="signup" signup={true} />} />
+          <Route path="/login" element={<AuthPage key="login" signup={false} />} />
+          <Route path="/" element={<Navigate to="/login" replace/>}/>
         </Routes>
 
       
