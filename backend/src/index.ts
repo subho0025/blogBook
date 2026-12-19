@@ -5,18 +5,22 @@ import dotenv from "dotenv";
 import {db} from "./db/index.js";
 import {sql} from "drizzle-orm";
 import {posts} from "./db/schema/posts.js";
+import { toNodeHandler } from "better-auth/node";
+import {auth} from "./lib/auth.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT;
 
-app.use(express.json());
-
 app.use(cors({
     origin: process.env.CLIENT_URL,
     credentials: true
 }));
+
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json());
 
 app.get("/api/health", (req, res)=>{
     res.status(200).json({
