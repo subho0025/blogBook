@@ -5,6 +5,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import {Eye, EyeOff} from "lucide-react";
+import { BlogBookLogo } from "@/components/BlogBookLogo";
 
 export function AuthPage({signup}: {signup: boolean}){
 
@@ -18,17 +19,18 @@ export function AuthPage({signup}: {signup: boolean}){
         event.preventDefault();
         if(busy) return;
 
+        setError("");
+        setSuccess("");
+
         const data = new FormData(event.currentTarget);
         const name = String(data.get("name") ?? "").trim();
         const email = String(data.get("email") ?? "").trim();
         const password = String(data.get("password") ?? "");
 
-        if(signup && !name) return setError("Enter you name");
+        if(signup && !name) return setError("Enter your name");
 
         setBusy(true);
-        setError("");
         setShowPassword(false);
-        setSuccess("");
         
         try{
             const result = signup ? await authClient.signUp.email({name, email, password})
@@ -55,7 +57,7 @@ export function AuthPage({signup}: {signup: boolean}){
         <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 py-12 text-foreground">
             <div className="mb-8 flex items-center gap-3">
                 <h1 className="text-4xl font-bold tracking-tight">
-                    BlogBook
+                    <BlogBookLogo />
                 </h1>
             </div>
 
