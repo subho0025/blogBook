@@ -1,31 +1,75 @@
+import { PostCard } from "@/components/PostCard";
 import { usePosts } from "../hooks/usePosts";
-
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { FileText, RefreshCw } from "lucide-react";
 
 export function FeedPage() {
 
-  const { data: posts, isPending, isError } = usePosts();
+  const { data: posts, isPending, isError, refetch } = usePosts();
 
   return (
-    <main className="max-w-xl mx-auto p-6 space-y-6">
-      <h1 className="text-3xl font-bold">Blogger</h1>
+    <main className="mx-auto w-full max-w-2xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+      
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Latest Posts
+        </h1>
 
-      {isPending && <p>Loading posts...</p>}
-      {isError && <p>Failed to load posts.</p>}
+        {/* {!isPending && !isError && posts &&
+          <span className="text-sm text-muted-foreground">
+            {posts.length} {posts.length === 1 ? "post" : "posts"}
+          </span>
+        } */}
+      </div>
 
-      {posts?.map((post) => (
-        <Card key={post.id}>
-          <CardContent className="space-y-2">
-            <p className="font-semibold">
-                {post.authorName ?? "Unknown author"}
-            </p>
-            <p>{post.content}</p>
-            <p className="text-sm text-muted-foreground">
-              {new Date(post.createdAt).toLocaleString()}
-            </p>
-          </CardContent>
-        </Card>
-      ))}
+      {isPending &&
+        <div className="space-y-4" role="status" aria-label="Loading posts">
+          {[1, 2, 3].map((item) => (
+            <div key={item} className="animate-pulse space-y-4 rounded-2xl border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <div className="size-11 shrink-0 rounded-full bg-muted" />
+
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-1/3 rounded bg-muted" />
+                  <div className="h-3 w-1/2 rounded bg-muted" />
+                </div>
+              </div>
+
+              <div className="h-4 w-full rounded bg-muted" />
+              <div className="h-4 w-2/3 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      }
+
+      {isError && !posts &&
+        <div role="alert" className="flex flex-col items-center gap-4 rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center">
+          <p className="text-sm font-medium text-destructive">
+            Failed to load posts.<br />
+            Check your connection.
+          </p>
+
+          <Button variant="outline" size="sm" onClick={()=>{refetch()}}>
+            <RefreshCw className="size-4" />
+            Retry
+          </Button>
+        </div>
+      }
+
+      {!isPending && !isError && posts?.length === 0 &&
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
+          <FileText className="size-10 text-muted-foreground" />
+
+          <p className="text-lg font-semibold">No posts yet</p>
+
+          <p className="text-sm text-muted-foreground">
+            Be the first to share something.
+          </p>
+        </div>
+      }
+
+      {posts?.map((post) => (<PostCard key={post.id} post={post} />))}
+
     </main>
   );
 }
