@@ -9,9 +9,10 @@ import { authClient } from "@/lib/auth-client";
 export interface NavbarProps{
     user?: {name: string};
     status: ReactNode;
+    onLogout: () => void;
 }
 
-export function Navbar({user, status} : NavbarProps){
+export function Navbar({user, status, onLogout} : NavbarProps){
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -28,7 +29,10 @@ export function Navbar({user, status} : NavbarProps){
 
             if(result.error){
                 setError("Could not logout. Please retry.");
+                return;
             }
+
+            onLogout();
         }catch{
             setError("Could not reach server. Please retry.");
         }finally{

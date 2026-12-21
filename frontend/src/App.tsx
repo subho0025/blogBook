@@ -9,7 +9,9 @@ import { AppLayout } from "./components/AppLayout";
 function AppRoutes(){
 
     const {data: session, isPending, error, refetch} = authClient.useSession();
-    const user = session?.user;
+    // A failed refetch can leave the signed-out session in Better Auth's cache.
+    const [signedOutId, setSignedOutId] = useState<string>();
+    const user = session && session.session.id !== signedOutId ? session.user : undefined;
     const location = useLocation();
     const [sessionChecked, setSessionChecked] = useState(false);
 
@@ -41,7 +43,8 @@ function AppRoutes(){
             <Route path="/signup" element={authPage(true)} />
             <Route path="/login" element={authPage(false)} />
 
-            <Route element={<AppLayout user={user} status={user ? null : status} />}>
+            <Route element={<AppLayout user={user} status={user ? null : status}
+                onLogout={()=> setSignedOutId(session?.session.id)} />}>
                 <Route index element={<FeedPage />} />
 
                 <Route path="/write" element={

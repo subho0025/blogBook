@@ -3,12 +3,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {Eye, EyeOff} from "lucide-react";
 import { BlogBookLogo } from "@/components/BlogBookLogo";
 
 export function AuthPage({signup}: {signup: boolean}){
 
+    const location = useLocation();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const title = signup ? "Create Account" : "Sign in";
@@ -100,7 +101,8 @@ export function AuthPage({signup}: {signup: boolean}){
                         <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={busy}>
                             {busy ? "please wait..." : title}
                         </Button>
-                        <Link className="block text-center text-sm text-muted-foreground hover:text-foreground hover:underline" to={signup ? "/login" : "/signup"}>
+                        <Link className="block text-center text-sm text-muted-foreground hover:text-foreground hover:underline"
+                            to={signup ? "/login" : "/signup"} state={location.state}>
                             {signup ? "Already have an account? SignIn" : "Create Account"}
                         </Link>
                     </form>

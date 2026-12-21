@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useDraft } from "@/hooks/useDraft";
 import { useCreatePost } from "@/hooks/usePosts";
 
 import { Button } from "@/components/ui/button";
@@ -13,45 +14,18 @@ interface WritePageProps{
     userId: string;
 }
 
-// Keep drafts across route changes even if the browser blocks sessionStorage.
-const fallbackDrafts = new Map<string, string>();
-
-function readDraft(key: string){
-    const fallback = fallbackDrafts.get(key);
-    if(fallback !== undefined) return fallback;
-
-    try{
-        return sessionStorage.getItem(key) ?? "";
-    }catch{
-        return "";
-    }
-}
-
-function saveDraft(key: string, value: string){
-    try{
-        if(value) sessionStorage.setItem(key, value);
-        else sessionStorage.removeItem(key);
-
-        fallbackDrafts.delete(key);
-    }catch{
-        fallbackDrafts.set(key, value);
-    }
-}
-
 export function WritePage({userId} : WritePageProps){
 
-    const draftKey = `write-draft-${userId}`;
-    const [content, setContent] = useState(()=> readDraft(draftKey));
+    const {data: session, error: sessionError, isRefetching, refetch} = authClient.useSession();
+    const {content, publishing, error, edit, beginPublish, finishPublish} = useDraft(userId, session?.session.id);
     const [checkingSession, setCheckingSession] = useState(false);
     const [checkFailed, setCheckFailed] = useState(false);
     const mounted = useRef(false);
-    const submitting = useRef(false);
 
     const createPost = useCreatePost();
     const navigate = useNavigate();
-    const {error: sessionError, isRefetching, refetch} = authClient.useSession();
 
-    const response = isAxiosError(createPost.error) ? createPost.error.response : undefined;
+    const response = isAxiosError(error) ? error.response : undefined;
     const expired = response?.status === 401;
     const accountChanged = response?.status === 409 && response.data?.code === "ACCOUNT_CHANGED";
     const authProblem = expired || accountChanged;
@@ -63,13 +37,6 @@ export function WritePage({userId} : WritePageProps){
         mounted.current = true;
         return ()=>{ mounted.current = false; };
     }, []);
-
-    function handleContentChange(value: string){
-        setContent(value);
-        saveDraft(draftKey, value);
-
-        if(createPost.isError && !authProblem) createPost.reset();
-    }
 
     async function checkSession(){
         if(checkingSession) return;
@@ -88,7 +55,7 @@ export function WritePage({userId} : WritePageProps){
 
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>){
         event.preventDefault();
-        if(submitting.current || createPost.isPending || rechecking) return;
+        if(publishing || rechecking) return;
 
         // A failed session check must never automatically resubmit a post.
         if(retrySession){
@@ -96,8 +63,7 @@ export function WritePage({userId} : WritePageProps){
             return;
         }
 
-        if(!content.trim()) return;
-        submitting.current = true;
+        if(!content.trim() || !beginPublish()) return;
 
         try{
             await createPost.mutateAsync({
@@ -105,19 +71,17 @@ export function WritePage({userId} : WritePageProps){
                 expectedAuthorId: userId
             });
         }catch(err){
+            finishPublish({ok: false, error: err});
             if(mounted.current && isAxiosError(err)){
                 const status = err.response?.status;
                 const changed = status === 409 && err.response?.data?.code === "ACCOUNT_CHANGED";
                 if(status === 401 || changed) await checkSession();
             }
             return;
-        }finally{
-            submitting.current = false;
         }
 
-        // A late response must not remove another account's draft or a newer edit.
-        if(readDraft(draftKey) === content) saveDraft(draftKey, "");
-        if(!mounted.current) return;
+        const unchanged = finishPublish({ok: true});
+        if(!mounted.current || !unchanged) return;
 
         if(sessionError) void checkSession();
         navigate("/", {replace: true});
@@ -149,12 +113,12 @@ export function WritePage({userId} : WritePageProps){
 
                     <CardContent className="space-y-4 px-4 sm:px-6">
 
-                        <Textarea value={content} onChange={(e)=>handleContentChange(e.target.value)}
+                        <Textarea value={content} onChange={(e)=>edit(e.target.value, authProblem)}
                             placeholder="What's on your mind?"
                             disabled={createPost.isPending} aria-label="Editor"
                             className="min-h-48 resize-y rounded-xl border-none bg-transparent p-3 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring sm:min-h-64 sm:text-lg"/>
 
-                        {createPost.isError &&
+                        {!!error &&
                             <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                                 {getErrorMessage()}
                             </p>
@@ -170,15 +134,15 @@ export function WritePage({userId} : WritePageProps){
                             </span>
                         }
 
-                        <Button type="submit" disabled={createPost.isPending || rechecking || (!retrySession && !content.trim())}
+                        <Button type="submit" disabled={publishing || rechecking || (!retrySession && !content.trim())}
                             className="ml-auto gap-2 rounded-xl px-5 transition-all duration-200 active:scale-95"
                         >
-                            {createPost.isPending || rechecking ? (
+                            {publishing || rechecking ? (
                                 <>
                                     <Loader2 className="size-4 animate-spin" />
-                                    {createPost.isPending ? "Publishing..." : "Checking session..."}
+                                    {publishing ? "Publishing..." : "Checking session..."}
                                 </>
-                            ) : createPost.isError ? (
+                            ) : error ? (
                                 <>
                                     <RefreshCw className="size-4" />
                                     {retrySession ? "Check session again" : "Retry"}
