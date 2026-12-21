@@ -3,12 +3,12 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import {db} from "./db/index.js";
-import {sql, eq, desc} from "drizzle-orm";
-import {user} from "./db/schema/auth-schema.js";
+import { desc, eq, sql } from "drizzle-orm";
+import { user } from "./db/schema/auth-schema.js";
+import { requireAuth } from "./middleware/requireAuth.js";
 import {posts} from "./db/schema/posts.js";
 import { toNodeHandler } from "better-auth/node";
 import {auth} from "./lib/auth.js";
-import { requireAuth } from "./middleware/requireAuth.js";
 
 dotenv.config();
 
@@ -62,14 +62,27 @@ app.post("/api/posts", requireAuth, async (req, res)=>{
     return;
   }
 
-  const {content} = req.body;
+  const content: unknown = req.body?.content;
+  const expectedAuthorId: unknown = req.body?.expectedAuthorId;
 
   if(typeof content !== "string" || !content.trim()){
     res.status(400).json({message: "Invalid content"});
     return;
   }
 
+  if(typeof expectedAuthorId !== "string" || !expectedAuthorId.trim()){
+    res.status(400).json({message: "Expected author ID is required."});
+    return;
+  }
+
   const author = res.locals.user;
+  if(expectedAuthorId !== author.id){
+    res.status(409).json({
+      code: "ACCOUNT_CHANGED",
+      message: "Your active account changed. This post was not published."
+    });
+    return;
+  }
 
   const result = await db.insert(posts)
                 .values({content: content.trim(), author_id: author.id})

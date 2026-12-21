@@ -1,47 +1,67 @@
+import { useState } from "react";
 import { authClient } from "./lib/auth-client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthPage } from "./pages/AuthPage";
 import { FeedPage } from "./pages/FeedPage";
 import { WritePage } from "./pages/WritePage";
 import { AppLayout } from "./components/AppLayout";
 
-function App() {
+function AppRoutes(){
 
-  const {data: session, isPending, error, refetch} = authClient.useSession();
+    const {data: session, isPending, error, refetch} = authClient.useSession();
+    const user = session?.user;
+    const location = useLocation();
+    const [sessionChecked, setSessionChecked] = useState(false);
 
-  const status = isPending ? <p>Checking Session...</p>
-                           : error ? <button onClick={()=> refetch()}>Retry</button>
-                                   : null;
+    const failed = error && error.status !== 401;
+    if(!sessionChecked && !isPending && !failed) setSessionChecked(true);
 
-  return (
-    <main className="min-h-dvh">
+    const status = isPending ? <p role="status">Checking session...</p>
+                              : failed ? <button type="button" onClick={()=> void refetch()}>Retry session check</button>
+                                       : null;
 
-      <BrowserRouter>
+    function authPage(signup: boolean){
+        if(user){
+            const destination = location.state?.fromWrite === true ? "/write" : "/";
+            return <Navigate to={destination} replace />;
+        }
+
+        if(!sessionChecked) return status;
+
+        return (
+            <>
+                {failed && <div role="alert" className="text-center text-sm">{status}</div>}
+                <AuthPage key={signup ? "signup" : "login"} signup={signup}/>
+            </>
+        );
+    }
+
+    return (
         <Routes>
-          <Route path="/signup" element={ status ?? (session?.user ? <Navigate to="/" replace />
-                                                                   :<AuthPage key="signup" signup={true} />)
-                                        } />
-          <Route path="/login" element={ status ?? (session?.user ? <Navigate to="/" replace />
-                                                                  :<AuthPage key="login" signup={false} />)
-                                       } />
+            <Route path="/signup" element={authPage(true)} />
+            <Route path="/login" element={authPage(false)} />
 
-          <Route element={<AppLayout user={session?.user} status={status} />}>
+            <Route element={<AppLayout user={user} status={user ? null : status} />}>
+                <Route index element={<FeedPage />} />
 
-              <Route path="/" element={<FeedPage key="feed"/>}/>
+                <Route path="/write" element={
+                    user ? <WritePage key={user.id} userId={user.id} />
+                         : status ? null
+                                  : <Navigate to="/login" state={{fromWrite: true}} replace />
+                }/>
+            </Route>
 
-              <Route path="/write" element={status ?? (session?.user ? <WritePage key="write"/> 
-                                                                    : <Navigate to="/login" replace />)
-                                            } />
-                                            
-          </Route>
-
-          <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+    );
+}
 
-      
-      </BrowserRouter>
-    </main>
-  );
+function App(){
+    return (
+        <BrowserRouter>
+            <AppRoutes />
+        </BrowserRouter>
+    );
 }
 
 export default App;

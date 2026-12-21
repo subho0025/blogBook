@@ -53,7 +53,7 @@ export function Navbar({user, status} : NavbarProps){
                 </Link>
 
                 <div className="ml-auto flex min-w-0 max-w-full items-center gap-1 sm:gap-3 lg:gap-5">
-                    {status ?? (user ? (
+                    {user ? (
                         <>
                             {/* Home link */}
                             <Link to="/" aria-label="Home" className={iconLinkClass}>
@@ -87,7 +87,7 @@ export function Navbar({user, status} : NavbarProps){
                                 <LogOut className="size-5! sm:size-6!" />
                             </Button>
                         </>
-                    ) : (
+                    ) : status ?? (
                         <>
                             {/* Login link */}
                             <Link to="/login"
@@ -103,7 +103,7 @@ export function Navbar({user, status} : NavbarProps){
                                 Sign Up
                             </Link>
                         </>
-                    ))}
+                    )}
                 </div>
 
                 {/* Logout error */}

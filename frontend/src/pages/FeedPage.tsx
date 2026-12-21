@@ -5,7 +5,7 @@ import { FileText, RefreshCw } from "lucide-react";
 
 export function FeedPage() {
 
-  const { data: posts, isPending, isError, refetch } = usePosts();
+  const {data: posts, isPending, isError, isFetching, refetch} = usePosts();
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
@@ -14,12 +14,6 @@ export function FeedPage() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Latest Posts
         </h1>
-
-        {/* {!isPending && !isError && posts &&
-          <span className="text-sm text-muted-foreground">
-            {posts.length} {posts.length === 1 ? "post" : "posts"}
-          </span>
-        } */}
       </div>
 
       {isPending &&
@@ -42,16 +36,17 @@ export function FeedPage() {
         </div>
       }
 
-      {isError && !posts &&
+      {isError &&
         <div role="alert" className="flex flex-col items-center gap-4 rounded-2xl border border-destructive/20 bg-destructive/5 p-6 text-center">
           <p className="text-sm font-medium text-destructive">
-            Failed to load posts.<br />
-            Check your connection.
+            {posts === undefined ? "Failed to load posts."
+              : posts.length === 0 ? "Could not check for new posts."
+                                   : "Could not refresh the feed. Showing saved results."}
           </p>
 
-          <Button variant="outline" size="sm" onClick={()=>{refetch()}}>
-            <RefreshCw className="size-4" />
-            Retry
+          <Button type="button" variant="outline" size="sm" disabled={isFetching} onClick={()=> void refetch()}>
+            <RefreshCw className={isFetching ? "size-4 animate-spin" : "size-4"} />
+            {isFetching ? "Retrying..." : "Retry"}
           </Button>
         </div>
       }

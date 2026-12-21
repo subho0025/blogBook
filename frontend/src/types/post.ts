@@ -7,4 +7,5 @@ export interface Post{
 
 export interface CreatePostInput {
     content: string;
+    expectedAuthorId: string;
 }
