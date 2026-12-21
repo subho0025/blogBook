@@ -1,65 +1,70 @@
 import { useState } from "react";
-import { usePosts, useCreatePost } from "./hooks/usePosts";
+import { authClient } from "./lib/auth-client";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AuthPage } from "./pages/AuthPage";
+import { FeedPage } from "./pages/FeedPage";
+import { WritePage } from "./pages/WritePage";
+import { AppLayout } from "./components/AppLayout";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
+function AppRoutes(){
 
-function App() {
-  const [content, setContent] = useState("");
+    const {data: session, isPending, error, refetch} = authClient.useSession();
+    // A failed refetch can leave the signed-out session in Better Auth's cache.
+    const [signedOutId, setSignedOutId] = useState<string>();
+    const user = session && session.session.id !== signedOutId ? session.user : undefined;
+    const location = useLocation();
+    const [sessionChecked, setSessionChecked] = useState(false);
 
-  const { data: posts, isPending, isError } = usePosts();
-  const createPost = useCreatePost();
+    const failed = error && error.status !== 401;
+    if(!sessionChecked && !isPending && !failed) setSessionChecked(true);
 
-  function handleSubmit() {
-    if (!content.trim()) return;
+    const status = isPending ? <p role="status">Checking session...</p>
+                              : failed ? <button type="button" onClick={()=> void refetch()}>Retry session check</button>
+                                       : null;
 
-    createPost.mutate(
-      { content },
-      {
-        onSuccess: () => setContent(""),
-      }
+    function authPage(signup: boolean){
+        if(user){
+            const destination = location.state?.fromWrite === true ? "/write" : "/";
+            return <Navigate to={destination} replace />;
+        }
+
+        if(!sessionChecked) return status;
+
+        return (
+            <>
+                {failed && <div role="alert" className="text-center text-sm">{status}</div>}
+                <AuthPage key={signup ? "signup" : "login"} signup={signup}/>
+            </>
+        );
+    }
+
+    return (
+        <Routes>
+            <Route path="/signup" element={authPage(true)} />
+            <Route path="/login" element={authPage(false)} />
+
+            <Route element={<AppLayout user={user} status={user ? null : status}
+                onLogout={()=> setSignedOutId(session?.session.id)} />}>
+                <Route index element={<FeedPage />} />
+
+                <Route path="/write" element={
+                    user ? <WritePage key={user.id} userId={user.id} />
+                         : status ? null
+                                  : <Navigate to="/login" state={{fromWrite: true}} replace />
+                }/>
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
     );
-  }
+}
 
-  return (
-    <main className="max-w-xl mx-auto p-6 space-y-6">
-      <h1 className="text-3xl font-bold">Blogger</h1>
-
-      <Textarea
-        placeholder="What's on your mind?"
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-      />
-
-      <Button
-        onClick={handleSubmit}
-        disabled={createPost.isPending || !content.trim()}
-      >
-        {createPost.isPending ? "Posting..." : "Post"}
-      </Button>
-
-      {createPost.isError && (
-        <p>Failed to create post.</p>
-      )}
-
-      <hr />
-
-      {isPending && <p>Loading posts...</p>}
-      {isError && <p>Failed to load posts.</p>}
-
-      {posts?.map((post) => (
-        <Card key={post.id}>
-          <CardContent className="space-y-2">
-            <p>{post.content}</p>
-            <p className="text-sm text-muted-foreground">
-              {new Date(post.createdAt).toLocaleString()}
-            </p>
-          </CardContent>
-        </Card>
-      ))}
-    </main>
-  );
+function App(){
+    return (
+        <BrowserRouter>
+            <AppRoutes />
+        </BrowserRouter>
+    );
 }
 
 export default App;

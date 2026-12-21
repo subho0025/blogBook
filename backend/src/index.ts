@@ -3,7 +3,9 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import {db} from "./db/index.js";
-import {sql} from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
+import { user } from "./db/schema/auth-schema.js";
+import { requireAuth } from "./middleware/requireAuth.js";
 import {posts} from "./db/schema/posts.js";
 import { toNodeHandler } from "better-auth/node";
 import {auth} from "./lib/auth.js";
@@ -12,6 +14,8 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT;
+
+if(!process.env.CLIENT_URL) throw new Error("CLIENT_URL is required");
 
 app.use(cors({
     origin: process.env.CLIENT_URL,
@@ -47,21 +51,51 @@ app.get("/api/health/db", async (req, res)=>{
     }
 });
 
-app.post("/api/posts", async (req, res)=>{
-  const {content} = req.body;
+app.post("/api/posts", requireAuth, async (req, res)=>{
+
+  if(req.get("origin") !== process.env.CLIENT_URL){
+    res.status(403).json({ message: "Invalid origin." });
+    return;
+  }
+  if(!req.is("application/json")){
+    res.status(415).json({ message: "Send JSON. "});
+    return;
+  }
+
+  const content: unknown = req.body?.content;
+  const expectedAuthorId: unknown = req.body?.expectedAuthorId;
 
   if(typeof content !== "string" || !content.trim()){
     res.status(400).json({message: "Invalid content"});
     return;
   }
 
-  const result = await db.insert(posts).values({content: content.trim()}).returning();
+  if(typeof expectedAuthorId !== "string" || !expectedAuthorId.trim()){
+    res.status(400).json({message: "Expected author ID is required."});
+    return;
+  }
 
-  res.status(201).json(result[0]);
+  const author = res.locals.user;
+  if(expectedAuthorId !== author.id){
+    res.status(409).json({
+      code: "ACCOUNT_CHANGED",
+      message: "Your active account changed. This post was not published."
+    });
+    return;
+  }
+
+  const result = await db.insert(posts)
+                .values({content: content.trim(), author_id: author.id})
+                .returning({id: posts.id, content: posts.content, createdAt: posts.createdAt});
+
+  res.status(201).json( {...result[0], authorName: author.name});
 });
 
 app.get("/api/posts", async (req, res) => {
-  const result = await db.select().from(posts);
+  const result = await db.select({id: posts.id, content: posts.content, createdAt: posts.createdAt, authorName: user.name})
+                        .from(posts)
+                        .leftJoin(user, eq(posts.author_id, user.id))
+                        .orderBy(desc(posts.createdAt), desc(posts.id));
 
   res.json(result);
 });
