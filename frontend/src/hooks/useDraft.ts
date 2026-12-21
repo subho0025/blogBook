@@ -62,14 +62,14 @@ export function useDraft(userId: string, sessionId?: string){
         return true;
     }
 
-    function finishPublish(result: {ok: true} | {ok: false, error: unknown}){
+    function finishPublish(result: {ok: true} | {ok: false, error: unknown, authFailure: boolean}){
         const current = readDraft(key);
         // Retyping the same text still counts as a new revision.
         const unchanged = current.revision === draft.revision;
         updateDraft(key, {
             ...current, publishing: false,
             content: result.ok && unchanged ? "" : current.content,
-            failure: result.ok || !unchanged ? null : {sessionId, error: result.error}
+            failure: result.ok || (!unchanged && !result.authFailure) ? null : {sessionId, error: result.error}
         });
         return unchanged;
     }

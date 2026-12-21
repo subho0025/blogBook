@@ -71,12 +71,15 @@ export function WritePage({userId} : WritePageProps){
                 expectedAuthorId: userId
             });
         }catch(err){
-            finishPublish({ok: false, error: err});
-            if(mounted.current && isAxiosError(err)){
-                const status = err.response?.status;
-                const changed = status === 409 && err.response?.data?.code === "ACCOUNT_CHANGED";
-                if(status === 401 || changed) await checkSession();
-            }
+            const response = isAxiosError(err) ? err.response : undefined;
+
+            const authFailure = response?.status === 401 ||
+                (response?.status === 409 && response.data?.code === "ACCOUNT_CHANGED");
+
+            finishPublish({ok: false, error: err, authFailure});
+
+            if(authFailure) await checkSession();
+
             return;
         }
 
