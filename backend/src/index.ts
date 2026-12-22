@@ -81,7 +81,7 @@ app.post("/api/posts", requireAuth, requireOrigin, requireJSON, async (req, res)
 
   const result = await db.insert(posts)
                 .values({content: content.trim(), author_id: author.id})
-                .returning({id: posts.id, content: posts.content, createdAt: posts.createdAt});
+                .returning();
 
   res.status(201).json( {...result[0], authorName: author.name});
 });
@@ -89,7 +89,7 @@ app.post("/api/posts", requireAuth, requireOrigin, requireJSON, async (req, res)
 
 
 app.get("/api/posts", async (req, res) => {
-  const result = await db.select({id: posts.id, content: posts.content, createdAt: posts.createdAt, authorName: user.name})
+  const result = await db.select({id: posts.id, content: posts.content, createdAt: posts.createdAt, authorName: user.name, authorId: posts.author_id})
                         .from(posts)
                         .leftJoin(user, eq(posts.author_id, user.id))
                         .orderBy(desc(posts.createdAt), desc(posts.id));
@@ -114,7 +114,8 @@ app.get("/api/posts/:id", async(req, res) => {
         id: posts.id,
         content: posts.content,
         createdAt: posts.createdAt,
-        authorName: user.name
+        authorName: user.name,
+        authorId: posts.author_id
     }).from(posts)
     .leftJoin(user, eq(posts.author_id, user.id))
     .where(eq(posts.id, id));
@@ -155,7 +156,8 @@ app.patch("/api/posts/:id", requireAuth, requireOrigin, requireJSON, async (req,
     }).where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
     .returning({id: posts.id,
         content: posts.content,
-        createdAt: posts.createdAt});
+        createdAt: posts.createdAt,
+        authorId: posts.author_id});
 
     if(!result){
         res.status(404).json({message: "Post not found."});

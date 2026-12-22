@@ -3,9 +3,14 @@ export interface Post{
     content: string;
     createdAt: string;
     authorName: string | null;
+    authorId: string | null;
 }
 
 export interface CreatePostInput {
     content: string;
     expectedAuthorId: string;
+}
+
+export interface UpdatePostInput{
+    content: string;
 }

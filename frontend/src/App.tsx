@@ -5,6 +5,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { FeedPage } from "./pages/FeedPage";
 import { WritePage } from "./pages/WritePage";
 import { AppLayout } from "./components/AppLayout";
+import { PostPage } from "./pages/PostPage";
 
 function AppRoutes(){
 
@@ -52,6 +53,8 @@ function AppRoutes(){
                          : status ? null
                                   : <Navigate to="/login" state={{fromWrite: true}} replace />
                 }/>
+
+                <Route path="/posts/:id" element={<PostPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
