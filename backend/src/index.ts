@@ -81,7 +81,12 @@ app.post("/api/posts", requireAuth, requireOrigin, requireJSON, async (req, res)
 
   const result = await db.insert(posts)
                 .values({content: content.trim(), author_id: author.id})
-                .returning();
+                .returning({
+                    id: posts.id,
+                    content: posts.content,
+                    createdAt: posts.createdAt,
+                    authorId: posts.author_id
+                });
 
   res.status(201).json( {...result[0], authorName: author.name});
 });

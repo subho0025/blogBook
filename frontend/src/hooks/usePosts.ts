@@ -27,7 +27,7 @@ export function useCreatePost() {
 
 export function usePost(id: string){
   return useQuery({
-    queryKey: ["posts", id],
+    queryKey: ["posts", id.toLocaleLowerCase()],
     queryFn: ()=>getPost(id),
     staleTime: 1000*60,
     enabled: !!id
