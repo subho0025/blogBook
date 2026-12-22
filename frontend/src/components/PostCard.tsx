@@ -1,16 +1,25 @@
 import type { Post } from "@/types/post";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Link } from "react-router-dom";
 
 export interface PostCardProps{
     post: Post;
+    clickable: boolean;
 }
 
-export function PostCard({post} : PostCardProps){
+export function PostCard({post, clickable} : PostCardProps){
 
     const author = post.authorName ?? "Unknown author";
 
     return(
-        <Card className="w-full gap-4 rounded-2xl border-border/70 bg-card py-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:gap-5 sm:py-6">
+        <Card className="relative w-full gap-4 rounded-2xl border-border/70 bg-card py-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:gap-5 sm:py-6">
+
+            {clickable &&
+                <Link to={`/posts/${post.id}`}
+                    aria-label={`View post by ${post.authorName ?? "Unknown author"}`}
+                    className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+            }
 
             <CardHeader className="flex flex-row items-center gap-3 px-4 sm:gap-4 sm:px-6">
 
