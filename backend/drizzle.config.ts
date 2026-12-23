@@ -5,7 +5,9 @@ dotenv.config();
 
 export default defineConfig({
   schema: ["./src/db/schema/posts.ts",
-    "./src/db/schema/auth-schema.ts"
+    "./src/db/schema/auth-schema.ts",
+    "./src/db/schema/profiles.ts",
+    "./src/db/schema/follows.ts"
   ],
   out: "./drizzle",
   dialect: "postgresql",

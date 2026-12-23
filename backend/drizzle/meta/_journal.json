@@ -22,6 +22,13 @@
       "when": 1797665176895,
       "tag": "0002_post_authors",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798004754523,
+      "tag": "0003_create_profiles_and_follows",
+      "breakpoints": true
     }
   ]
 }
