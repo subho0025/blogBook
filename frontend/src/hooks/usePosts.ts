@@ -17,17 +17,17 @@ export function useCreatePost() {
     mutationFn: createPost,
 
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ["posts"],
-        exact: true
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({queryKey: ["profiles"]}),
+        queryClient.invalidateQueries({queryKey: ["posts"],exact: true})
+      ]);
     },
   });
 }
 
 export function usePost(id: string){
   return useQuery({
-    queryKey: ["posts", id.toLocaleLowerCase()],
+    queryKey: ["posts", id.toLowerCase()],
     queryFn: ()=>getPost(id),
     staleTime: 1000*60,
     enabled: !!id
@@ -42,16 +42,16 @@ export function useUpdatePost(id: string){
 
     onSuccess: async(updatedPost)=>{
       await queryClient.cancelQueries({
-        queryKey: ["posts", id],
+        queryKey: ["posts", id.toLowerCase()],
         exact: true
       });
 
-      queryClient.setQueryData(["posts", id], updatedPost);
+      queryClient.setQueryData(["posts", id.toLowerCase()], updatedPost);
 
-      return queryClient.invalidateQueries({
-        queryKey: ["posts"],
-        exact: true
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({queryKey: ["profiles"]}),
+        queryClient.invalidateQueries({queryKey: ["posts"],exact: true})
+      ]);
     }
   });
 }
@@ -64,14 +64,14 @@ export function useDeletePost(id: string){
 
         onSuccess: ()=>{
             queryClient.removeQueries({
-              queryKey: ["posts", id],
+              queryKey: ["posts", id.toLowerCase()],
               exact: true
             });
 
-            return queryClient.invalidateQueries({
-              queryKey: ["posts"],
-              exact: true
-            })
+            return Promise.all([
+              queryClient.invalidateQueries({queryKey: ["profiles"]}),
+              queryClient.invalidateQueries({queryKey: ["posts"],exact: true})
+            ]);
         }
     });
 }
