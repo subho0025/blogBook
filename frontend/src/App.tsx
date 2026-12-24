@@ -6,6 +6,7 @@ import { FeedPage } from "./pages/FeedPage";
 import { WritePage } from "./pages/WritePage";
 import { AppLayout } from "./components/AppLayout";
 import { PostPage } from "./pages/PostPage";
+import { ProfileGate } from "./components/ProfileGate";
 
 function AppRoutes(){
 
@@ -46,14 +47,14 @@ function AppRoutes(){
 
             <Route element={<AppLayout user={user} status={user ? null : status}
                 onLogout={()=> setSignedOutId(session?.session.id)} />}>
-                <Route index element={<FeedPage />} />
-
-                <Route path="/write" element={
-                    user ? <WritePage key={user.id} userId={user.id} />
-                         : status ? null
-                                  : <Navigate to="/login" state={{fromWrite: true}} replace />
-                }/>
-
+                <Route element={<ProfileGate key={user?.id} userId={user?.id} />}>
+                    <Route index element={<FeedPage />} />
+                    <Route path="/write" element={
+                        user ? <WritePage key={user.id} userId={user.id} />
+                            : status ? null
+                                    : <Navigate to="/login" state={{fromWrite: true}} replace />
+                    }/>
+                </Route>
                 <Route path="/posts/:id" element={<PostPage />} />
             </Route>
 
