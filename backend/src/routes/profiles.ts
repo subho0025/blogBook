@@ -4,9 +4,14 @@ import { requireJSON, requireOrigin } from "../middleware/validateRequests.js";
 import { createProfileSchema, updateProfileSchema, usernameSchema } from "../validators/profiles.js";
 import { profiles } from "../db/schema/profiles.js";
 import { db } from "../db/index.js";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, exists, sql } from "drizzle-orm";
 import { user } from "../db/schema/auth-schema.js";
 import { posts } from "../db/schema/posts.js";
+import { follows } from "../db/schema/follows.js";
+import { requireProfile } from "../middleware/requireProfile.js";
+import { alias } from "drizzle-orm/pg-core";
+import { auth } from "../lib/auth.js";
+import { fromNodeHeaders } from "better-auth/node";
 
 export const profilesRouter = Router();
 
@@ -18,6 +23,14 @@ const profileFields = {
     bio: profiles.bio,
     createdAt: user.createdAt
 };
+
+const profileCounts = {
+    followerCount: db.$count(follows, eq(follows.followingId, profiles.userId)),
+    followingCount: db.$count(follows, eq(follows.followerId, profiles.userId)),
+    postCount: db.$count(posts, eq(posts.author_id, profiles.userId))
+};
+
+const target = alias(profiles, "target_profile");
 
 
 
@@ -77,6 +90,8 @@ profilesRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res
 
 profilesRouter.get("/@me", requireAuth, async(req, res)=>{
 
+    res.set("Cache-Control", "private, no-store");
+
     const authenticatedUser = res.locals.user;
 
     if(!authenticatedUser){
@@ -89,6 +104,8 @@ profilesRouter.get("/@me", requireAuth, async(req, res)=>{
 
     const [profile] = await db.select({
         ...profileFields,
+        ...profileCounts,
+        isFollowing: sql<boolean>`false`,
         email: user.email,
         emailVerified: user.emailVerified
     }).from(profiles)
@@ -151,6 +168,8 @@ profilesRouter.patch("/@me", requireAuth, requireOrigin, requireJSON, async(req,
 
 profilesRouter.get("/:username", async(req, res)=>{
 
+    res.set("Cache-Control", "private, no-store");
+
     const parsed = usernameSchema.safeParse(req.params.username);
 
     if(!parsed.success){
@@ -163,10 +182,28 @@ profilesRouter.get("/:username", async(req, res)=>{
     
     const username = parsed.data;
 
-    const [profile] = await db.select(profileFields)
-                        .from(profiles)
-                        .innerJoin(user, eq(profiles.userId, user.id))
-                        .where(eq(profiles.username, username));
+    const session = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers)
+    });
+
+    const isFollowing = session ? exists(
+        db.select({id: follows.followingId})
+        .from(follows)
+        .where(
+            and(
+                eq(follows.followingId, profiles.userId),
+                eq(follows.followerId, session.user.id)
+            )
+        )
+    ) : sql<boolean> `false`;
+
+    const [profile] = await db.select({
+        ...profileFields,
+        ...profileCounts,
+        isFollowing
+    }).from(profiles)
+    .innerJoin(user, eq(profiles.userId, user.id))
+    .where(eq(profiles.username, username));
 
     if(!profile){
         res.status(404).json({
@@ -222,4 +259,180 @@ profilesRouter.get("/:username/posts", async(req, res)=>{
     );
 
     return res.status(200).json(userPosts);
+});
+
+
+
+profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireProfile, async(req, res)=>{
+
+    const parsed = usernameSchema.safeParse(req.params.username);
+
+    if(!parsed.success){
+        res.status(400).json({
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const [targetProfile] = await db.select({userId: profiles.userId})
+                                    .from(profiles)
+                                    .where(eq(profiles.username, parsed.data));
+
+    if(!targetProfile){
+        res.status(404).json({
+            code: "PROFILE_NOT_FOUND",
+            message: "The profile does not exist"
+        });
+        return;
+    }
+
+    const authenticatedProfile = res.locals.profile;
+
+    if(!authenticatedProfile){
+        res.status(403).json({
+            code: "PROFILE_REQUIRED",
+            message: "Please create a profile to perform this action."
+        });
+        return;
+    }
+
+    if(targetProfile.userId===authenticatedProfile.userId){
+        res.status(400).json({
+            code: "SELF_FOLLOW_NOT_ALLOWED",
+            message: "You cannot follow yourself."
+        });
+        return;
+    }
+
+    await db.insert(follows).values({
+        followerId: authenticatedProfile.userId,
+        followingId: targetProfile.userId
+    }).onConflictDoNothing();
+
+    return res.status(204).send();
+});
+
+
+
+profilesRouter.delete("/:username/follow", requireAuth, requireOrigin, requireProfile, async(req, res)=>{
+
+    const parsed = usernameSchema.safeParse(req.params.username);
+
+    if(!parsed.success){
+        res.status(400).json({
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const [targetProfile] = await db.select({userId: profiles.userId})
+                                    .from(profiles)
+                                    .where(eq(profiles.username, parsed.data));
+
+    if(!targetProfile){
+        res.status(404).json({
+            code: "PROFILE_NOT_FOUND",
+            message: "The profile does not exist"
+        });
+        return;
+    }
+
+    const authenticatedProfile = res.locals.profile;
+
+    if(!authenticatedProfile){
+        res.status(403).json({
+            code: "PROFILE_REQUIRED",
+            message: "Please create a profile to perform this action."
+        });
+        return;
+    }
+
+    if(targetProfile.userId===authenticatedProfile.userId){
+        res.status(400).json({
+            code: "SELF_UNFOLLOW_NOT_ALLOWED",
+            message: "You cannot unfollow yourself."
+        });
+        return;
+    }
+
+    await db.delete(follows).where(
+        and(
+            eq(follows.followerId, authenticatedProfile.userId),
+            eq(follows.followingId, targetProfile.userId)
+        )
+    );
+
+    return res.status(204).send();
+});
+
+
+
+profilesRouter.get("/:username/followers", async(req, res)=>{
+
+    const parsed = usernameSchema.safeParse(req.params.username);
+
+    if(!parsed.success){
+        res.status(400).json({
+            code:"VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const result = await db.select(profileFields)
+        .from(target)
+        .leftJoin(follows, eq(target.userId, follows.followingId))
+        .leftJoin(profiles, eq(follows.followerId, profiles.userId))
+        .leftJoin(user, eq(profiles.userId, user.id))
+        .where(eq(target.username, parsed.data))
+        .orderBy(user.name, profiles.username);
+
+    if(result.length === 0){
+        res.status(404).json({
+            code: "PROFILE_NOT_FOUND",
+            message: "The profile does not exist."
+        });
+        return;
+    }
+
+    const followers = result.filter(profile=> profile.userId != null);
+
+    return res.status(200).json(followers);
+});
+
+
+
+profilesRouter.get("/:username/following", async(req, res)=>{
+
+    const parsed = usernameSchema.safeParse(req.params.username);
+
+    if(!parsed.success){
+        res.status(400).json({
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const results = await db.select(profileFields)
+        .from(target)
+        .leftJoin(follows, eq(target.userId, follows.followerId))
+        .leftJoin(profiles, eq(follows.followingId, profiles.userId))
+        .leftJoin(user, eq(profiles.userId, user.id))
+        .where(eq(target.username, parsed.data))
+        .orderBy(user.name, profiles.username);
+
+    if(results.length===0){
+        res.status(404).json({
+            code: "PROFILE_NOT_FOUND",
+            message: "The profile does not exist."
+        });
+        return;
+    }
+
+    const following = results.filter(profile=> profile.userId !== null);
+
+    return res.status(200).json(following);
 });
