@@ -29,6 +29,13 @@
       "when": 1798004754523,
       "tag": "0003_create_profiles_and_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798104016341,
+      "tag": "0004_reference_profiles_in_follows",
+      "breakpoints": true
     }
   ]
 }
