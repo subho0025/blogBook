@@ -12,6 +12,7 @@ import {auth} from "./lib/auth.js";
 import {z} from "zod";
 import { requireJSON, requireOrigin } from "./middleware/validateRequests.js";
 import { createPostSchema, postIDSchema, updatePostSchema } from "./validators/posts.js";
+import { profilesRouter } from "./routes/profiles.js";
 
 dotenv.config();
 
@@ -28,6 +29,8 @@ app.use(cors({
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
+
+app.use("/api/profiles", profilesRouter);
 
 
 app.get("/api/health", (req, res)=>{
