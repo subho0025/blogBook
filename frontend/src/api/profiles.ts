@@ -1,4 +1,4 @@
-import type { SavedProfile, CreateProfileInput, MyProfile, UpdateProfileInput, Profile, ProfileSummary } from "@/types/profile";
+import type { SavedProfile, CreateProfileInput, MyProfile, UpdateProfileInput, Profile, ProfileSummary, FollowInput } from "@/types/profile";
 import { api } from "./client";
 import type { Post } from "@/types/post";
 
@@ -17,8 +17,10 @@ export async function updateProfile(input: UpdateProfileInput) : Promise<SavedPr
     return response.data;
 }
 
-export async function getProfile(username: string) : Promise<Profile>{
-    const response = await api.get<Profile>(`/profiles/${encodeURIComponent(username)}`);
+type ViewedProfile = Profile & {viewerId: string | null};
+
+export async function getProfile(username: string) : Promise<ViewedProfile>{
+    const response = await api.get<ViewedProfile>(`/profiles/${encodeURIComponent(username)}`);
     return response.data;
 }
 
@@ -37,10 +39,20 @@ export async function getFollowing(username: string) : Promise<ProfileSummary[]>
     return response.data;
 }
 
-export async function followUser(username: string) : Promise<void>{
-    await api.put<void>(`/profiles/${encodeURIComponent(username)}/follow`);
+export async function followUser(input: FollowInput): Promise<void>{
+    const {username, expectedUserId} = input;
+
+    await api.put<void>(
+        `/profiles/${encodeURIComponent(username)}/follow`,
+        {expectedUserId}
+    );
 }
 
-export async function unfollowUser(username: string) : Promise<void>{
-    await api.delete<void>(`/profiles/${encodeURIComponent(username)}/follow`);
+export async function unfollowUser(input: FollowInput): Promise<void>{
+    const {username, expectedUserId} = input;
+
+    await api.delete<void>(
+        `/profiles/${encodeURIComponent(username)}/follow`,
+        {data: {expectedUserId}}
+    );
 }

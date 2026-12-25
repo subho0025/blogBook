@@ -160,19 +160,33 @@ export function ProfilePage({viewerId}: ProfilePageProps){
     const isGuest = !viewerId;
 
     const isBusy =
-    (follow.isPending && follow.variables === data.username) ||
-    (unfollow.isPending && unfollow.variables === data.username);
+        (follow.isPending && follow.variables.username === data.username
+            && follow.variables.expectedUserId === viewerId) ||
+        (unfollow.isPending && unfollow.variables.username === data.username
+            && unfollow.variables.expectedUserId === viewerId);
 
     const mutation = data.isFollowing ? unfollow : follow;
     const followError = mutation.isError
-        && mutation.variables === data.username;
+        && mutation.variables?.username === data.username
+        && mutation.variables?.expectedUserId === viewerId;
+
+    const needsProfile = followError && isAxiosError(mutation.error)
+        && mutation.error.response?.status === 403
+        && mutation.error.response.data?.code === "PROFILE_REQUIRED";
 
     function handleFollow(){
-        if(isBusy) return;
+        if(isBusy || !viewerId || isOwner || profile.isRefetchError || needsProfile) return;
 
-        if(isGuest || isOwner) return;
+        const input = {
+            username: data.username,
+            expectedUserId: viewerId
+        };
 
-        mutation.mutate(data.username);
+        if(data.isFollowing){
+            unfollow.mutate(input);
+        }else{
+            follow.mutate(input);
+        }
     }
 
     return (
@@ -209,9 +223,19 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                         </p>
                     )}
 
+                    {profile.isRefetchError && (
+                        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-3 text-sm">
+                            <span>Couldn't refresh this profile. Follow status and counts may be outdated.</span>
+                            <Button variant="outline" size="sm" disabled={profile.isFetching}
+                                onClick={()=>profile.refetch()}>
+                                Retry
+                            </Button>
+                        </div>
+                    )}
+
                     <div className="flex flex-col gap-3 sm:items-start">
                         {isOwner ? (
-                            <EditProfile currentBio={data.bio} />
+                            <EditProfile currentBio={data.bio} userId={data.userId} />
                         ) : isGuest ? (
                             <Button
                                 variant="outline"
@@ -221,11 +245,18 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                                 <LogIn className="size-4" />
                                 Log in to follow
                             </Button>
+                        ) : needsProfile ? (
+                            <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+                                Create your profile before following anyone.
+                                <Link to="/" className="font-medium text-primary underline underline-offset-4">
+                                    Create profile
+                                </Link>
+                            </div>
                         ) : (
                             <Button
                                 variant={data.isFollowing ? "outline" : "default"}
                                 className="w-full rounded-full px-5 sm:w-auto sm:min-w-32"
-                                disabled={isBusy}
+                                disabled={isBusy || profile.isRefetchError}
                                 onClick={handleFollow}
                             >
                                 {isBusy ? (
@@ -240,7 +271,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                             </Button>
                         )}
 
-                        {!isGuest && !isOwner && !isBusy && followError && (
+                        {!isGuest && !isOwner && !isBusy && followError && !needsProfile && (
                             <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
                                 <CircleAlert className="size-4 shrink-0" />
                                 Couldn't update follow status. Please try again.

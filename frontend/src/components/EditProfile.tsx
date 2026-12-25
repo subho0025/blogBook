@@ -7,9 +7,10 @@ import { Textarea } from "./ui/textarea";
 
 interface EditProfileProps {
     currentBio: string | null;
+    userId: string;
 }
 
-export function EditProfile({currentBio}: EditProfileProps){
+export function EditProfile({currentBio, userId}: EditProfileProps){
 
     const [open, setOpen] = useState(false);
     const [bio, setBio] = useState("");
@@ -17,7 +18,7 @@ export function EditProfile({currentBio}: EditProfileProps){
     const updateProfile = useUpdateProfile();
 
     const bioLength = bio.trim().length;
-    const unchanged = (bio.trim()===(currentBio ?? ""));
+    const unchanged = bio.trim()===(currentBio ?? "").trim();
     const invalid = (bioLength > 160);
 
     function handleOpenChange(nextOpen: boolean){
@@ -37,7 +38,8 @@ export function EditProfile({currentBio}: EditProfileProps){
         if(unchanged || invalid || updateProfile.isPending) return;
 
         updateProfile.mutate({
-            bio: bio.trim()
+            bio: bio.trim(),
+            expectedUserId: userId
         },{
             onSuccess: ()=>setOpen(false)
         });

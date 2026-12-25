@@ -1,9 +1,9 @@
-import { useCreateProfile, useMyProfile } from "@/hooks/useProfiles";
+import { useQueryClient } from "@tanstack/react-query";
+import { isSessionError, ProfileSessionContext, useCreateProfile, useMyProfile } from "@/hooks/useProfiles";
 import { isAxiosError } from "axios";
-import { useState } from "react";
+import { useContext, useState, type SubmitEvent } from "react";
 import { Outlet } from "react-router-dom";
 import { Button } from "./ui/button";
-import { type SubmitEvent } from "react";
 import { Input } from "./ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { ArrowRight, AtSign, Loader2, UserRound } from "lucide-react";
@@ -19,21 +19,32 @@ export function ProfileGate({userId}: ProfileGateProps){
 
     const [username, setUsername] = useState("");
 
-    if(!userId || profile.data) return <Outlet />
-
-    if(profile.isPending){
-        return <p>Checking profile...</p>
-    }
+    const client = useQueryClient();
+    const refreshSession = useContext(ProfileSessionContext);
+    const sessionError = isSessionError(profile.error);
 
     const missing = isAxiosError(profile.error)
         && profile.error.response?.status === 404
         && profile.error.response.data?.code === "PROFILE_NOT_FOUND";
 
+    if(!userId || (profile.data && !sessionError && !missing)) return <Outlet />;
+
+    if(profile.isPending){
+        return <p>Checking profile...</p>
+    }
+
     if(!missing){
         return (
             <div role="alert">
-                <p>Couldn't load your profile.</p>
-                <Button onClick={()=> profile.refetch()}>
+                <p>{sessionError ? "Please verify your account." : "Couldn't load your profile."}</p>
+                <Button disabled={profile.isFetching} onClick={async()=>{
+                    if(sessionError){
+                        await refreshSession();
+                        await client.refetchQueries({queryKey: ["profiles", "me", userId], exact: true, type: "active"});
+                    }else{
+                        await profile.refetch();
+                    }
+                }}>
                     Retry
                 </Button>
             </div>
@@ -45,9 +56,9 @@ export function ProfileGate({userId}: ProfileGateProps){
     function handleSubmit(event: SubmitEvent<HTMLFormElement>){
         event.preventDefault();
 
-        if(!valid || createProfile.isPending) return;
+        if(!userId || !valid || createProfile.isPending) return;
 
-        createProfile.mutate({username: username.trim()}, {
+        createProfile.mutate({username: username.trim(), expectedUserId: userId}, {
             onError: (error)=>{
                 if(isAxiosError(error) &&
                     error.response?.data?.code === "PROFILE_ALREADY_EXISTS"){

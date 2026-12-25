@@ -28,8 +28,15 @@ export interface SavedProfile {
 export interface CreateProfileInput {
     username: string;
     bio?: string;
+    expectedUserId: string;
 }
 
 export interface UpdateProfileInput {
-    bio: string | null;
+    bio: string;
+    expectedUserId: string;
+}
+
+export interface FollowInput {
+    username: string;
+    expectedUserId: string;
 }

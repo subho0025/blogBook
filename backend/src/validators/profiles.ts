@@ -11,9 +11,15 @@ export const bioSchema = z.string().trim().max(160, "Bio cannot exceed 160 chara
 
 export const createProfileSchema = z.strictObject({
     username: usernameSchema,
-    bio: bioSchema.optional()
+    bio: bioSchema.optional(),
+    expectedUserId: z.string().regex(/\S/, "Expected User ID is required.")
 });
 
 export const updateProfileSchema = z.strictObject({
-    bio: bioSchema
+    bio: bioSchema,
+    expectedUserId: z.string().regex(/\S/, "Expected User ID is required.")
+});
+
+export const followSchema = z.strictObject({
+    expectedUserId: z.string().regex(/\S/, "Expected User ID is required.")
 });

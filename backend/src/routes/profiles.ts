@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireJSON, requireOrigin } from "../middleware/validateRequests.js";
-import { createProfileSchema, updateProfileSchema, usernameSchema } from "../validators/profiles.js";
+import { createProfileSchema, followSchema, updateProfileSchema, usernameSchema } from "../validators/profiles.js";
 import { profiles } from "../db/schema/profiles.js";
 import { db } from "../db/index.js";
 import { and, desc, eq, exists, sql } from "drizzle-orm";
@@ -56,6 +56,14 @@ profilesRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res
         return;
     }
 
+    if(parsed.data.expectedUserId !== authenticatedUser.id){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed. Please try again."
+        });
+        return;
+    }
+
     const [profile] = await db.insert(profiles).values({
         userId: authenticatedUser.id,
         username,
@@ -88,7 +96,7 @@ profilesRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res
 
 
 
-profilesRouter.get("/@me", requireAuth, async(req, res)=>{
+profilesRouter.get("/@me", requireAuth, async(_req, res)=>{
 
     res.set("Cache-Control", "private, no-store");
 
@@ -115,6 +123,7 @@ profilesRouter.get("/@me", requireAuth, async(req, res)=>{
     if(!profile){
         res.status(404).json({
             code: "PROFILE_NOT_FOUND",
+            userId: authenticatedUser.id,
             message: "You haven't created a profile yet."
         });
         return;
@@ -143,6 +152,14 @@ profilesRouter.patch("/@me", requireAuth, requireOrigin, requireJSON, async(req,
         res.status(400).json({
             code: "VALIDATION_ERROR",
             message: parsed.error.issues[0]?.message ?? "Invalid request."
+        });
+        return;
+    }
+
+    if(parsed.data.expectedUserId !== authenticatedUser.id){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed. Please try again."
         });
         return;
     }
@@ -213,7 +230,7 @@ profilesRouter.get("/:username", async(req, res)=>{
         return;
     }
 
-    return res.status(200).json(profile);
+    return res.status(200).json({...profile, viewerId: session?.user.id ?? null});
 });
 
 
@@ -263,7 +280,7 @@ profilesRouter.get("/:username/posts", async(req, res)=>{
 
 
 
-profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireProfile, async(req, res)=>{
+profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireJSON, requireProfile, async(req, res)=>{
 
     const parsed = usernameSchema.safeParse(req.params.username);
 
@@ -271,6 +288,34 @@ profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireProfi
         res.status(400).json({
             code: "VALIDATION_ERROR",
             message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const authenticatedProfile = res.locals.profile;
+
+    if(!authenticatedProfile){
+        res.status(403).json({
+            code: "PROFILE_REQUIRED",
+            message: "Please create a profile to perform this action."
+        });
+        return;
+    }
+
+    const body = followSchema.safeParse(req.body);
+
+    if(!body.success){
+        res.status(400).json({
+            code: "VALIDATION_ERROR",
+            message: body.error.issues[0]?.message ?? "Invalid request."
+        });
+        return;
+    }
+
+    if(body.data.expectedUserId !== authenticatedProfile.userId){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed. Please try again."
         });
         return;
     }
@@ -283,16 +328,6 @@ profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireProfi
         res.status(404).json({
             code: "PROFILE_NOT_FOUND",
             message: "The profile does not exist"
-        });
-        return;
-    }
-
-    const authenticatedProfile = res.locals.profile;
-
-    if(!authenticatedProfile){
-        res.status(403).json({
-            code: "PROFILE_REQUIRED",
-            message: "Please create a profile to perform this action."
         });
         return;
     }
@@ -315,7 +350,7 @@ profilesRouter.put("/:username/follow", requireAuth, requireOrigin, requireProfi
 
 
 
-profilesRouter.delete("/:username/follow", requireAuth, requireOrigin, requireProfile, async(req, res)=>{
+profilesRouter.delete("/:username/follow", requireAuth, requireOrigin, requireJSON, requireProfile, async(req, res)=>{
 
     const parsed = usernameSchema.safeParse(req.params.username);
 
@@ -323,6 +358,34 @@ profilesRouter.delete("/:username/follow", requireAuth, requireOrigin, requirePr
         res.status(400).json({
             code: "VALIDATION_ERROR",
             message: parsed.error.issues[0]?.message ?? "Invalid username."
+        });
+        return;
+    }
+
+    const authenticatedProfile = res.locals.profile;
+
+    if(!authenticatedProfile){
+        res.status(403).json({
+            code: "PROFILE_REQUIRED",
+            message: "Please create a profile to perform this action."
+        });
+        return;
+    }
+
+    const body = followSchema.safeParse(req.body);
+
+    if(!body.success){
+        res.status(400).json({
+            code: "VALIDATION_ERROR",
+            message: body.error.issues[0]?.message ?? "Invalid request."
+        });
+        return;
+    }
+
+    if(body.data.expectedUserId !== authenticatedProfile.userId){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed. Please try again."
         });
         return;
     }
@@ -335,16 +398,6 @@ profilesRouter.delete("/:username/follow", requireAuth, requireOrigin, requirePr
         res.status(404).json({
             code: "PROFILE_NOT_FOUND",
             message: "The profile does not exist"
-        });
-        return;
-    }
-
-    const authenticatedProfile = res.locals.profile;
-
-    if(!authenticatedProfile){
-        res.status(403).json({
-            code: "PROFILE_REQUIRED",
-            message: "Please create a profile to perform this action."
         });
         return;
     }
