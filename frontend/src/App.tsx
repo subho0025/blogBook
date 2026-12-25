@@ -7,6 +7,7 @@ import { WritePage } from "./pages/WritePage";
 import { AppLayout } from "./components/AppLayout";
 import { PostPage } from "./pages/PostPage";
 import { ProfileGate } from "./components/ProfileGate";
+import { ProfilePage } from "./pages/ProfilePage";
 
 function AppRoutes(){
 
@@ -56,6 +57,7 @@ function AppRoutes(){
                     }/>
                 </Route>
                 <Route path="/posts/:id" element={<PostPage />} />
+                <Route path="/u/:username" element={status ?? <ProfilePage key={user?.id ?? "guest"} viewerId={user?.id ?? null} />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

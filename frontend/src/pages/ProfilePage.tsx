@@ -1,0 +1,335 @@
+import { EditProfile } from "@/components/EditProfile";
+import { PostCard } from "@/components/PostCard";
+import { Button } from "@/components/ui/button";
+import { useFollowUser, useProfile, useProfilePosts, useUnfollowUser } from "@/hooks/useProfiles";
+import { isAxiosError } from "axios";
+import { ArrowLeft, CircleAlert, FileText, Loader2, LogIn, Pencil, RefreshCw, UserMinus, UserPlus, UserRoundX } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+interface ProfilePageProps{
+    viewerId: string | null;
+}
+
+export function ProfilePage({viewerId}: ProfilePageProps){
+
+    const {username=""} = useParams();
+
+    const profile = useProfile(username, viewerId);
+    const posts = useProfilePosts(profile.data?.username ?? "");
+
+    const follow = useFollowUser();
+    const unfollow = useUnfollowUser();
+
+    const navigate = useNavigate();
+
+    const pageClassName = "mx-auto w-full min-w-0 max-w-2xl space-y-5 px-3 py-4 sm:px-4 sm:py-6";
+    const stateCardClassName = "flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-card px-4 py-12 text-center shadow-sm sm:p-12";
+
+    if(profile.isPending){
+        return (
+            <div className={pageClassName} role="status">
+                <span className="sr-only">Loading profile...</span>
+
+                <div aria-hidden="true" className="space-y-5 motion-safe:animate-pulse">
+
+                    {/* Back button skeleton */}
+                    <div className="h-9 w-32 rounded-full bg-muted" />
+
+                    {/* Profile skeleton */}
+                    <div className="space-y-5 rounded-2xl border border-border/60 bg-card p-4 sm:p-6">
+
+                        <div className="flex items-center gap-4">
+                            <div className="size-14 shrink-0 rounded-full bg-muted sm:size-16" />
+
+                            <div className="flex-1 space-y-2">
+                                <div className="h-6 w-1/2 rounded-md bg-muted" />
+                                <div className="h-4 w-1/3 rounded-md bg-muted" />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4 border-t pt-4">
+                            {[1, 2, 3].map(item=>(
+                                <div key={item} className="flex flex-col items-center gap-2">
+                                    <div className="h-5 w-8 rounded-md bg-muted" />
+                                    <div className="h-3 w-full max-w-16 rounded-md bg-muted" />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Post skeletons */}
+                    {[1, 2].map(item=>(
+                        <div key={item} className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
+
+                            <div className="flex items-center gap-3">
+                                <div className="size-10 rounded-full bg-muted" />
+
+                                <div className="flex-1 space-y-2">
+                                    <div className="h-4 w-28 rounded-md bg-muted" />
+                                    <div className="h-3 w-24 rounded-md bg-muted" />
+                                </div>
+                            </div>
+
+                            <div className="h-4 w-full rounded-md bg-muted" />
+                            <div className="h-4 w-3/4 rounded-md bg-muted" />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
+    const status = isAxiosError(profile.error)
+        ? profile.error.response?.status
+        : undefined;
+
+    if(status === 400 || status === 404){
+        return (
+            <div className={pageClassName}>
+                <div className={stateCardClassName}>
+
+                    <div className="rounded-full bg-muted p-4">
+                        <UserRoundX className="size-8 text-muted-foreground" />
+                    </div>
+
+                    <div className="space-y-2">
+                        <h1 className="text-xl font-semibold">
+                            Profile not found
+                        </h1>
+
+                        <p className="text-sm text-muted-foreground">
+                            This profile does not exist or is unavailable.
+                        </p>
+                    </div>
+
+                    <Button variant="outline" onClick={()=>navigate("/")}>
+                        <ArrowLeft className="size-4" />
+                        Back to feed
+                    </Button>
+
+                </div>
+            </div>
+        );
+    }
+
+    if(!profile.data){
+        return (
+            <div className={pageClassName}>
+                <div role="alert" className={stateCardClassName}>
+
+                    <div className="rounded-full bg-destructive/10 p-4">
+                        <CircleAlert className="size-8 text-destructive" />
+                    </div>
+
+                    <div className="space-y-2">
+                        <h1 className="text-xl font-semibold">
+                            Couldn't load profile
+                        </h1>
+
+                        <p className="text-sm text-muted-foreground">
+                            Something went wrong. Please try again.
+                        </p>
+                    </div>
+
+                    <div className="flex w-full flex-col gap-2
+                        sm:w-auto sm:flex-row">
+
+                        <Button
+                            onClick={()=>profile.refetch()}
+                            disabled={profile.isFetching}
+                        >
+                            <RefreshCw className="size-4" />
+                            Retry
+                        </Button>
+
+                        <Button variant="outline" onClick={()=>navigate("/")}>
+                            <ArrowLeft className="size-4" />
+                            Back to feed
+                        </Button>
+
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const data = profile.data;
+
+    const isOwner = (data.userId===viewerId);
+    const isGuest = !viewerId;
+
+    const isBusy =
+    (follow.isPending && follow.variables === data.username) ||
+    (unfollow.isPending && unfollow.variables === data.username);
+
+    const mutation = data.isFollowing ? unfollow : follow;
+    const followError = mutation.isError
+        && mutation.variables === data.username;
+
+    function handleFollow(){
+        if(isBusy) return;
+
+        if(isGuest || isOwner) return;
+
+        mutation.mutate(data.username);
+    }
+
+    return (
+        <div className={pageClassName}>
+                <Link to="/"
+                    className="group inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:border-primary/30 hover:bg-primary/5 hover:text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <ArrowLeft className="size-4 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5" />
+                    Back to feed
+                </Link>
+
+                <section className="space-y-5 rounded-2xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
+                    <div className="flex items-center gap-3 sm:gap-4">
+                        
+                        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-xl font-semibold sm:size-16 sm:text-2xl">
+                            {data.name.trim().charAt(0).toUpperCase() || "?"}
+                        </div>
+
+                        <div className="min-w-0 space-y-1">
+                            <h1 className="wrap-break-words text-xl font-bold tracking-tight sm:text-2xl">
+                                {data.name}
+                            </h1>
+
+                            <p className="wrap-break-words text-sm text-muted-foreground">
+                                @{data.username}
+                            </p>
+                        </div>
+
+                    </div>
+
+                    {data.bio && (
+                        <p className="whitespace-pre-wrap wrap-break-words text-sm leading-relaxed">
+                            {data.bio}
+                        </p>
+                    )}
+
+                    <div className="flex flex-col gap-3 sm:items-start">
+                        {isOwner ? (
+                            <EditProfile currentBio={data.bio} />
+                        ) : isGuest ? (
+                            <Button
+                                variant="outline"
+                                className="w-full rounded-full px-5 sm:w-auto"
+                                onClick={()=>navigate("/login")}
+                            >
+                                <LogIn className="size-4" />
+                                Log in to follow
+                            </Button>
+                        ) : (
+                            <Button
+                                variant={data.isFollowing ? "outline" : "default"}
+                                className="w-full rounded-full px-5 sm:w-auto sm:min-w-32"
+                                disabled={isBusy}
+                                onClick={handleFollow}
+                            >
+                                {isBusy ? (
+                                    <Loader2 className="size-4 animate-spin" />
+                                ) : data.isFollowing ? (
+                                    <UserMinus className="size-4" />
+                                ) : (
+                                    <UserPlus className="size-4" />
+                                )}
+
+                                {isBusy ? "Updating..." : data.isFollowing ? "Unfollow" : "Follow"}
+                            </Button>
+                        )}
+
+                        {!isGuest && !isOwner && !isBusy && followError && (
+                            <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                                <CircleAlert className="size-4 shrink-0" />
+                                Couldn't update follow status. Please try again.
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-3 divide-x divide-border border-t border-border/60 pt-4">
+
+                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
+                            <strong className="text-lg tabular-nums">
+                                {data.postCount}
+                            </strong>
+                            <span className="text-xs text-muted-foreground sm:text-sm">
+                                Posts
+                            </span>
+                        </div>
+
+                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
+                            <strong className="text-lg tabular-nums">
+                                {data.followerCount}
+                            </strong>
+                            <span className="text-xs text-muted-foreground sm:text-sm">
+                                Followers
+                            </span>
+                        </div>
+
+                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
+                            <strong className="text-lg tabular-nums">
+                                {data.followingCount}
+                            </strong>
+                            <span className="text-xs text-muted-foreground sm:text-sm">
+                                Following
+                            </span>
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <section className="min-w-0 space-y-4">
+
+                    <h2 className="px-1 text-lg font-semibold">Posts</h2>
+                    {posts.isPending && (
+                        <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                            <Loader2 className="size-4 animate-spin" />
+                            Loading posts...
+                        </div>
+                    )}
+
+                    {posts.isLoadingError && (
+                        <div role="alert" className="space-y-3 rounded-2xl border border-border/60 bg-card p-6 text-center">
+                            <p className="text-sm text-muted-foreground">
+                                Couldn't load posts.
+                            </p>
+                            <Button variant="outline" onClick={()=>posts.refetch()}>
+                                Retry
+                            </Button>
+                        </div>
+                    )}
+
+                    {posts.isRefetchError && (
+                        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/50 p-3">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <CircleAlert className="size-4 shrink-0" />
+                                Couldn't refresh posts.
+                            </div>
+
+                            <Button variant="outline" size="sm" disabled={posts.isFetching}
+                                onClick={()=>posts.refetch()}
+                            >
+                                Retry
+                            </Button>
+                        </div>
+                    )}
+
+                    {posts.data?.length===0 && (
+                        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10">
+                            <FileText className="size-8 text-muted-foreground" />
+                            <p className="text-sm text-muted-foreground">
+                                No posts yet.
+                            </p>
+                        </div>
+                    )}
+
+                    {posts.data?.map(post=>(
+                        <PostCard key={post.id} post={post} clickable={true} />
+                    ))}
+
+                </section>
+        </div>
+    )
+}
