@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { isAxiosError } from "axios";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryFilters } from "@tanstack/react-query";
 import { createProfile, followUser, getFollowers, getFollowing, getMyProfile, getProfile, getProfilePosts, unfollowUser, updateProfile } from "@/api/profiles";
 import type { FollowInput, MyProfile, Profile, ProfileSummary } from "@/types/profile";
 import type { Post } from "@/types/post";
@@ -49,8 +49,10 @@ export function useMyProfile(userId?: string){
     });
 }
 
-export function useProfile(username: string, viewerId: string | null | undefined){
+export function useProfile(rawUsername: string, viewerId: string | null | undefined){
     const recover = useRecoverSession();
+    // Send whitespace-only paths to the validator so they still render "not found".
+    const username = rawUsername.trim() || rawUsername;
     return useQuery({
         queryKey: ["profiles", "public", username, {viewerId}],
         queryFn: async()=>{
@@ -98,6 +100,21 @@ export function useFollowing(username: string, open: boolean){
     });
 }
 
+// Changing one field does not refresh the rest of the cached response.
+function patchCached<T>(client: QueryClient, filters: QueryFilters, update: (data: T)=>T | undefined){
+    for(const [key, data] of client.getQueriesData<T>(filters)){
+        if(data === undefined) continue;
+        const next = update(data);
+        if(next === undefined || next === data) continue;
+
+        const state = client.getQueryState(key);
+        client.setQueryData<T>(key, next, {updatedAt: state?.dataUpdatedAt});
+        if(state?.isInvalidated){
+            void client.invalidateQueries({queryKey: key, exact: true, refetchType: "none"});
+        }
+    }
+}
+
 export function useCreateProfile(){
     const client = useQueryClient();
     const recover = useRecoverSession();
@@ -110,9 +127,9 @@ export function useCreateProfile(){
             // Older posts may have been created before this author chose a username.
             const linkAuthor = (post: Post)=>post.authorId === userId
                 ? {...post, authorUsername: username} : post;
-            client.setQueriesData<Post[]>({queryKey: ["posts"], exact: true},
+            patchCached<Post[]>(client, {queryKey: ["posts"], exact: true},
                 posts=>posts?.some(post=>post.authorId === userId) ? posts.map(linkAuthor) : undefined);
-            client.setQueriesData<Post>({queryKey: ["posts"], predicate: q=>q.queryKey.length === 2},
+            patchCached<Post>(client, {queryKey: ["posts"], predicate: q=>q.queryKey.length === 2},
                 post=>post?.authorId === userId ? linkAuthor(post) : undefined);
 
             await Promise.all([
@@ -136,12 +153,17 @@ export function useUpdateProfile(){
             const profile = {queryKey: ["profiles", "public", username]};
             // An older read must not overwrite the saved bio.
             await Promise.all([
-                client.cancelQueries({...me, predicate: q=>q.state.data !== undefined}),
+                client.cancelQueries(me),
                 client.cancelQueries({...profile, predicate: q=>q.state.data !== undefined})
             ]);
-            client.setQueryData<MyProfile>(me.queryKey, old=>old && {...old, bio});
-            client.setQueriesData<Profile>(profile, old=>old?.userId === userId ? {...old, bio} : undefined);
-            client.setQueriesData<ProfileSummary[]>({
+            if(client.getQueryData(me.queryKey) === undefined){
+                // Restart only an active initial read. A saved bio is not a complete MyProfile.
+                void client.refetchQueries({...me, type: "active"});
+            }else{
+                patchCached<MyProfile>(client, me, old=>({...old, bio}));
+            }
+            patchCached<Profile>(client, profile, old=>old?.userId === userId ? {...old, bio} : undefined);
+            patchCached<ProfileSummary[]>(client, {
                 queryKey: ["profiles"],
                 predicate: q=>q.queryKey[1] === "followers" || q.queryKey[1] === "following"
             }, rows=>rows?.some(row=>row.userId === userId)
