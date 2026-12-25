@@ -4,10 +4,11 @@ import { BlogBookLogo } from "./BlogBookLogo";
 import { Home, LogOut, Pen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { useMyProfile } from "@/hooks/useProfiles";
 
 
 export interface NavbarProps{
-    user?: {name: string};
+    user?: {id: string, name: string};
     status: ReactNode;
     onLogout: () => void;
 }
@@ -16,6 +17,8 @@ export function Navbar({user, status, onLogout} : NavbarProps){
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+
+    const profile = useMyProfile(user?.id);
 
     async function handleLogout(){
         if(busy) return;
@@ -46,6 +49,21 @@ export function Navbar({user, status, onLogout} : NavbarProps){
     "transition-all duration-200 hover:bg-primary/10 " +
     "hover:text-primary active:scale-95";
 
+    const userInfo = user && (
+        <>
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary sm:size-10">
+                {user.name.trim().charAt(0).toUpperCase() || "?"}
+            </div>
+
+            <span
+                className="hidden max-w-32 truncate text-sm font-medium md:block lg:text-base"
+                title={user.name}
+            >
+                {user.name}
+            </span>
+        </>
+    );
+
     return (
         <header className="sticky top-0 z-50 border-b bg-background">
             <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:px-6 lg:px-8 lg:py-4">
@@ -72,15 +90,19 @@ export function Navbar({user, status, onLogout} : NavbarProps){
                             <div className="h-6 w-px shrink-0 bg-border sm:h-8" />
 
                             {/* Username */}
-                            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary sm:size-10">
-                                    {user.name.charAt(0).toUpperCase()}
+                            {profile.data ? (
+                                <Link
+                                    to={`/u/${encodeURIComponent(profile.data.username)}`}
+                                    aria-label="My profile"
+                                    className="flex items-center gap-2 rounded-full transition-colors hover:text-primary"
+                                >
+                                    {userInfo}
+                                </Link>
+                            ) : (
+                                <div className="flex items-center gap-2">
+                                    {userInfo}
                                 </div>
-
-                                <span className="hidden max-w-32 truncate text-sm font-medium md:block lg:text-base" title={user.name}>
-                                    {user.name}
-                                </span>
-                            </div>
+                            )}
 
                             {/* Logout button */}
                             <Button type="button" variant="ghost" size="icon"

@@ -1,0 +1,174 @@
+import { Router } from "express";
+import { requireAuth } from "../middleware/requireAuth.js";
+import { requireJSON, requireOrigin } from "../middleware/validateRequests.js";
+import { createPostSchema, postIDSchema, updatePostSchema } from "../validators/posts.js";
+import { db } from "../db/index.js";
+import { posts } from "../db/schema/posts.js";
+import { user } from "../db/schema/auth-schema.js";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { profiles } from "../db/schema/profiles.js";
+
+export const postsRouter = Router();
+
+const postFields = {
+    id: posts.id,
+    content: posts.content,
+    createdAt: posts.createdAt,
+    authorId: posts.author_id
+};
+
+const postWithAuthor = {
+    ...postFields, 
+    authorName: user.name, 
+    authorUsername: profiles.username
+};
+
+const postReturningFields = {
+    ...postFields,
+    authorUsername: sql<string | null>`(
+        SELECT ${profiles.username}
+        FROM ${profiles}
+        WHERE ${profiles.userId} = ${posts.author_id}
+    )`
+};
+
+postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>{
+
+    const parsed = createPostSchema.safeParse(req.body);
+
+    if(!parsed.success){
+        res.status(400).json({message: parsed.error.issues[0]?.message ?? "Invalid input."});
+        return;
+    }
+
+    const {content, expectedAuthorId} = parsed.data;
+    const author = res.locals.user;
+
+    if(!author){
+        res.status(401).json({
+            code: "UNAUTHENTICATED",
+            message: "Authentication required."
+        });
+        return;
+    }
+
+    if(expectedAuthorId !== author.id){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed. This post was not published."
+        });
+        return;
+    }
+
+    const [post] = await db.insert(posts)
+        .values({content: content.trim(), author_id: author.id})
+        .returning(postReturningFields);
+
+    res.status(201).json({...post, authorName: author.name});
+});
+
+postsRouter.get("/", async(_req, res)=>{
+    const result = await db.select(postWithAuthor)
+        .from(posts)
+        .leftJoin(user, eq(posts.author_id, user.id))
+        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
+        .orderBy(desc(posts.createdAt), desc(posts.id));
+
+    res.json(result);
+});
+
+postsRouter.get("/:id", async(req, res)=>{
+
+    const parsed = postIDSchema.safeParse(req.params.id);
+
+    if(!parsed.success){
+        res.status(400).json({message: "Invalid post id"});
+        return;
+    }
+
+    const [post] = await db.select(postWithAuthor)
+        .from(posts)
+        .leftJoin(user, eq(posts.author_id, user.id))
+        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
+        .where(eq(posts.id, parsed.data));
+
+    if(!post){
+        res.status(404).json({message: "No post found"});
+        return;
+    }
+
+    res.json(post);
+});
+
+postsRouter.patch("/:id", requireAuth, requireOrigin, requireJSON, async (req, res)=>{
+
+    const parsedId = postIDSchema.safeParse(req.params.id);
+    const parsedBody = updatePostSchema.safeParse(req.body);
+
+    if(!parsedId.success){
+        res.status(400).json({message: "Invalid post ID."});
+        return;
+    }
+
+    if(!parsedBody.success){
+        res.status(400).json({
+            message: parsedBody.error.issues[0]?.message ?? "Invalid input."
+        });
+        return;
+    }
+
+    const id = parsedId.data;
+    const {content} = parsedBody.data;
+    const author = res.locals.user;
+
+    if(!author){
+        res.status(401).json({
+            code: "UNAUTHENTICATED",
+            message: "Authentication required."
+        });
+        return;
+    }
+
+    const [result] = await db.update(posts)
+        .set({content})
+        .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
+        .returning(postReturningFields);
+
+    if(!result){
+        res.status(404).json({message: "Post not found."});
+        return;
+    }
+
+    return res.status(200).json({...result, authorName: author.name});
+});
+
+postsRouter.delete("/:id", requireAuth, requireOrigin, async (req, res)=>{
+
+    const parsedId = postIDSchema.safeParse(req.params.id);
+    if(!parsedId.success){
+        res.status(400).json({message: "Invalid post ID."});
+        return;
+    }
+
+    const id = parsedId.data;
+    const author = res.locals.user;
+
+    if(!author){
+        res.status(401).json({
+            code: "UNAUTHENTICATED",
+            message: "Authentication required."
+        });
+        return;
+    }
+
+    const [result] = await db.delete(posts)
+        .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
+        .returning({id: posts.id});
+
+    if(!result){
+        res.status(404).json({message: "Unsuccessful delete"});
+        return;
+    }
+
+    return res.status(204).send();
+});
