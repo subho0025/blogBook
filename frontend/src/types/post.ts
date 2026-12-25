@@ -4,6 +4,7 @@ export interface Post{
     createdAt: string;
     authorName: string | null;
     authorId: string | null;
+    authorUsername: string | null;
 }
 
 export interface CreatePostInput {

@@ -5,7 +5,8 @@ import { createPostSchema, postIDSchema, updatePostSchema } from "../validators/
 import { db } from "../db/index.js";
 import { posts } from "../db/schema/posts.js";
 import { user } from "../db/schema/auth-schema.js";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { profiles } from "../db/schema/profiles.js";
 
 export const postsRouter = Router();
 
@@ -16,7 +17,20 @@ const postFields = {
     authorId: posts.author_id
 };
 
-const postWithAuthor = {...postFields, authorName: user.name};
+const postWithAuthor = {
+    ...postFields, 
+    authorName: user.name, 
+    authorUsername: profiles.username
+};
+
+const postReturningFields = {
+    ...postFields,
+    authorUsername: sql<string | null>`(
+        SELECT ${profiles.username}
+        FROM ${profiles}
+        WHERE ${profiles.userId} = ${posts.author_id}
+    )`
+};
 
 postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>{
 
@@ -48,7 +62,7 @@ postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>
 
     const [post] = await db.insert(posts)
         .values({content: content.trim(), author_id: author.id})
-        .returning(postFields);
+        .returning(postReturningFields);
 
     res.status(201).json({...post, authorName: author.name});
 });
@@ -57,6 +71,7 @@ postsRouter.get("/", async(_req, res)=>{
     const result = await db.select(postWithAuthor)
         .from(posts)
         .leftJoin(user, eq(posts.author_id, user.id))
+        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
         .orderBy(desc(posts.createdAt), desc(posts.id));
 
     res.json(result);
@@ -74,6 +89,7 @@ postsRouter.get("/:id", async(req, res)=>{
     const [post] = await db.select(postWithAuthor)
         .from(posts)
         .leftJoin(user, eq(posts.author_id, user.id))
+        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
         .where(eq(posts.id, parsed.data));
 
     if(!post){
@@ -116,7 +132,7 @@ postsRouter.patch("/:id", requireAuth, requireOrigin, requireJSON, async (req, r
     const [result] = await db.update(posts)
         .set({content})
         .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
-        .returning(postFields);
+        .returning(postReturningFields);
 
     if(!result){
         res.status(404).json({message: "Post not found."});

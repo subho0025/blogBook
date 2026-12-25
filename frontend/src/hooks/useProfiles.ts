@@ -48,9 +48,10 @@ export function useCreateProfile(){
 
     return useMutation({
         mutationFn: createProfile,
-        onSuccess: ()=>queryClient.invalidateQueries({
-            queryKey: ["profiles"]
-        })
+        onSuccess: ()=>Promise.all([
+            queryClient.invalidateQueries({queryKey: ["profiles"]}),
+            queryClient.invalidateQueries({queryKey: ["posts"]})
+        ])
     });
 }
 

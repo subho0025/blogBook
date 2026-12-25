@@ -255,7 +255,7 @@ profilesRouter.get("/:username/posts", async(req, res)=>{
     }
 
     const userPosts = results.flatMap(({post, authorName})=>
-        post ? [{...post, authorName}] : []
+        post ? [{...post, authorName, authorUsername: username}] : []
     );
 
     return res.status(200).json(userPosts);
