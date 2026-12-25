@@ -65,7 +65,7 @@ export function PostActions({post}: PostActionProps){
             <DropdownMenu>
                 <DropdownMenuTrigger aria-label="Post Options"
                 onClick={event=>event.stopPropagation()}
-                className="ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-all duration-200 hover:bg-accent hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent"
+                className="ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-all duration-200 hover:bg-accent hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
                 >
                     <Ellipsis className="size-8" />
                 </DropdownMenuTrigger>

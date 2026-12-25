@@ -4,7 +4,7 @@ import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { useFollowUser, useProfile, useProfilePosts, useUnfollowUser } from "@/hooks/useProfiles";
 import { isAxiosError } from "axios";
-import { ArrowLeft, CircleAlert, FileText, Loader2, LogIn, Pencil, RefreshCw, UserMinus, UserPlus, UserRoundX } from "lucide-react";
+import { ArrowLeft, CircleAlert, FileText, Loader2, LogIn, RefreshCw, UserMinus, UserPlus, UserRoundX } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 interface ProfilePageProps{
