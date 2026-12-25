@@ -1,4 +1,5 @@
 import { EditProfile } from "@/components/EditProfile";
+import { FollowList } from "@/components/FollowList";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { useFollowUser, useProfile, useProfilePosts, useUnfollowUser } from "@/hooks/useProfiles";
@@ -249,7 +250,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
 
                     <div className="grid grid-cols-3 divide-x divide-border border-t border-border/60 pt-4">
 
-                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
+                        <div className="flex min-w-0 flex-col items-center gap-1 justify-center px-1 py-2">
                             <strong className="text-lg tabular-nums">
                                 {data.postCount}
                             </strong>
@@ -258,23 +259,17 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                             </span>
                         </div>
 
-                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
-                            <strong className="text-lg tabular-nums">
-                                {data.followerCount}
-                            </strong>
-                            <span className="text-xs text-muted-foreground sm:text-sm">
-                                Followers
-                            </span>
-                        </div>
+                        <FollowList
+                            username={data.username}
+                            type="followers"
+                            count={data.followerCount}
+                        />
 
-                        <div className="flex min-w-0 flex-col items-center gap-1 px-1">
-                            <strong className="text-lg tabular-nums">
-                                {data.followingCount}
-                            </strong>
-                            <span className="text-xs text-muted-foreground sm:text-sm">
-                                Following
-                            </span>
-                        </div>
+                        <FollowList
+                            username={data.username}
+                            type="following"
+                            count={data.followingCount}
+                        />
 
                     </div>
 
