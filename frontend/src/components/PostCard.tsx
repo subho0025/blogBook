@@ -1,6 +1,7 @@
 import type { Post } from "@/types/post";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Link } from "react-router-dom";
+import { ReactionButtons } from "./ReactionButtons";
 
 export interface PostCardProps{
     post: Post;
@@ -64,6 +65,10 @@ export function PostCard({post, clickable} : PostCardProps){
             <CardContent className="whitespace-pre-wrap wrap-anywhere px-4 text-sm leading-relaxed text-card-foreground sm:px-6 sm:text-base">
                 {post.content}
             </CardContent>
+
+            <CardFooter className="px-4 sm:px-6">
+                <ReactionButtons post={post}/>
+            </CardFooter>
 
         </Card>
     );

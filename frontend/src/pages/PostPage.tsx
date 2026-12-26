@@ -2,23 +2,19 @@ import { PostActions } from "@/components/PostActions";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { usePost } from "@/hooks/usePosts";
-import { authClient } from "@/lib/auth-client";
 import { isAxiosError } from "axios";
 import { ArrowLeft, CircleAlert, FileQuestion, Link2Off, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
-export function PostPage(){
+export function PostPage({viewerId}: {viewerId: string | null}){
 
     const {id} = useParams();
 
-    const {data: post, isPending, isError, error, isFetching, refetch} = usePost(id ?? "");
+    const {data: post, isPending, isError, error, isFetching, refetch} = usePost(id ?? "", viewerId);
 
     const notFound = isAxiosError(error) && error.response?.status === 404;
 
-    const {data: session, isPending: sessionPending, error: sessionError} = authClient.useSession();
-
-    const isOwner = !sessionPending && !sessionError && !!session?.user.id 
-                    && session.user.id === post?.authorId;
+    const isOwner = !!viewerId && viewerId === post?.authorId;
 
     return(
         <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">

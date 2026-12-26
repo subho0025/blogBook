@@ -12,6 +12,7 @@ import { requireProfile } from "../middleware/requireProfile.js";
 import { alias } from "drizzle-orm/pg-core";
 import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
+import { reactionFields } from "../services/reactions.js";
 
 export const profilesRouter = Router();
 
@@ -96,7 +97,7 @@ profilesRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res
 
 
 
-profilesRouter.get("/@me", requireAuth, async(_req, res)=>{
+profilesRouter.get("/@me", requireAuth, async(req, res)=>{
 
     res.set("Cache-Control", "private, no-store");
 
@@ -237,6 +238,8 @@ profilesRouter.get("/:username", async(req, res)=>{
 
 profilesRouter.get("/:username/posts", async(req, res)=>{
 
+    res.set("Cache-Control", "private, no-store");
+
     const parsed = usernameSchema.safeParse(req.params.username);
 
     if(!parsed.success){
@@ -249,12 +252,17 @@ profilesRouter.get("/:username/posts", async(req, res)=>{
 
     const username = parsed.data;
 
+    const session = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers)
+    });
+
     const results = await db.select({
         post: {
             id: posts.id,
             content: posts.content,
             createdAt: posts.createdAt,
-            authorId: posts.author_id
+            authorId: posts.author_id,
+            ...reactionFields(session?.user.id)
         },
         authorName: user.name
     }).from(profiles)

@@ -1,12 +1,16 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireJSON, requireOrigin } from "../middleware/validateRequests.js";
-import { createPostSchema, postIDSchema, updatePostSchema } from "../validators/posts.js";
+import { createPostSchema, postIDSchema, reactionSchema, removeReactionSchema, updatePostSchema } from "../validators/posts.js";
 import { db } from "../db/index.js";
 import { posts } from "../db/schema/posts.js";
 import { user } from "../db/schema/auth-schema.js";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { profiles } from "../db/schema/profiles.js";
+import { reactions } from "../db/schema/interactions.js";
+import { auth } from "../lib/auth.js";
+import { fromNodeHeaders } from "better-auth/node";
+import { reactionFields } from "../services/reactions.js";
 
 export const postsRouter = Router();
 
@@ -62,22 +66,36 @@ postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>
 
     const [post] = await db.insert(posts)
         .values({content: content.trim(), author_id: author.id})
-        .returning(postReturningFields);
+        .returning({
+            ...postReturningFields,
+            ...reactionFields(author.id)
+        });
 
     res.status(201).json({...post, authorName: author.name});
 });
 
-postsRouter.get("/", async(_req, res)=>{
-    const result = await db.select(postWithAuthor)
-        .from(posts)
-        .leftJoin(user, eq(posts.author_id, user.id))
-        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
-        .orderBy(desc(posts.createdAt), desc(posts.id));
+postsRouter.get("/", async(req, res)=>{
+
+    res.set("Cache-Control", "private, no-store");
+
+    const session = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers)
+    });
+
+    const result = await db.select({
+        ...postWithAuthor,
+        ...reactionFields(session?.user.id)
+    }).from(posts)
+    .leftJoin(user, eq(posts.author_id, user.id))
+    .leftJoin(profiles, eq(posts.author_id, profiles.userId))
+    .orderBy(desc(posts.createdAt), desc(posts.id));
 
     res.json(result);
 });
 
 postsRouter.get("/:id", async(req, res)=>{
+
+    res.set("Cache-Control", "private, no-store");
 
     const parsed = postIDSchema.safeParse(req.params.id);
 
@@ -86,11 +104,17 @@ postsRouter.get("/:id", async(req, res)=>{
         return;
     }
 
-    const [post] = await db.select(postWithAuthor)
-        .from(posts)
-        .leftJoin(user, eq(posts.author_id, user.id))
-        .leftJoin(profiles, eq(posts.author_id, profiles.userId))
-        .where(eq(posts.id, parsed.data));
+    const session = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers)
+    });
+
+    const [post] = await db.select({
+        ...postWithAuthor,
+        ...reactionFields(session?.user.id)
+    }).from(posts)
+    .leftJoin(user, eq(posts.author_id, user.id))
+    .leftJoin(profiles, eq(posts.author_id, profiles.userId))
+    .where(eq(posts.id, parsed.data));
 
     if(!post){
         res.status(404).json({message: "No post found"});
@@ -132,7 +156,10 @@ postsRouter.patch("/:id", requireAuth, requireOrigin, requireJSON, async (req, r
     const [result] = await db.update(posts)
         .set({content})
         .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
-        .returning(postReturningFields);
+        .returning({
+            ...postReturningFields,
+            ...reactionFields(author.id)
+        });
 
     if(!result){
         res.status(404).json({message: "Post not found."});
@@ -171,4 +198,113 @@ postsRouter.delete("/:id", requireAuth, requireOrigin, async (req, res)=>{
     }
 
     return res.status(204).send();
+});
+
+
+postsRouter.put("/:id/reaction", requireAuth, requireOrigin, requireJSON, async(req, res)=>{
+
+    const parsed = postIDSchema.safeParse(req.params.id);
+    if(!parsed.success){
+        res.status(400).json({message: "Invalid post ID."});
+        return;
+    }
+
+    const postId = parsed.data;
+
+    const parsedBody = reactionSchema.safeParse(req.body);
+    if(!parsedBody.success){
+        res.status(400).json({
+            message: parsedBody.error.issues[0]?.message ?? "Invalid input."
+        });
+        return;
+    }
+
+    const reaction = parsedBody.data.reaction;
+    const expectedUserId = parsedBody.data.expectedUserId;
+
+    const currentUser = res.locals.user;
+    if(!currentUser){
+        res.status(401).json({
+            code: "UNAUTHENTICATED",
+            message: "Authentication required."
+        });
+        return;
+    }
+
+    if(expectedUserId !== currentUser.id){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed."
+        });
+        return;
+    }
+
+    const [result] = await db.insert(reactions).select(
+            db.select({
+                userId: sql<string>`${currentUser.id}`.as("user_id"),
+                postId: posts.id,
+                reaction: sql<typeof reaction>`${reaction}::"reaction"`.as("reaction"),
+                createdAt: sql<Date>`now()`.as("created_at")
+            })
+            .from(posts)
+            .where(eq(posts.id, postId))
+            .for("key share")
+        )
+        .onConflictDoUpdate({
+            target: [reactions.userId, reactions.postId],
+            set: {reaction}
+        }).returning();
+
+    if(!result){
+        res.status(404).json({message: "Post not found."});
+        return;
+    }
+
+    res.status(200).json(result);
+});
+
+postsRouter.delete("/:id/reaction", requireAuth, requireOrigin, requireJSON, async(req, res)=>{
+
+    const parsed = postIDSchema.safeParse(req.params.id);
+    if(!parsed.success){
+        res.status(400).json({message: "Invalid post ID."});
+        return;
+    }
+
+    const postId = parsed.data;
+
+    const parsedBody = removeReactionSchema.safeParse(req.body);
+    if(!parsedBody.success){
+        res.status(400).json({
+            message: parsedBody.error.issues[0]?.message ?? "Invalid input."
+        });
+        return;
+    }
+
+    const expectedUserId = parsedBody.data.expectedUserId;
+
+    const currentUser = res.locals.user;
+    if(!currentUser){
+        res.status(401).json({
+            code: "UNAUTHENTICATED",
+            message: "Authentication required."
+        });
+        return;
+    }
+
+    if(expectedUserId !== currentUser.id){
+        res.status(409).json({
+            code: "ACCOUNT_CHANGED",
+            message: "Your active account changed."
+        });
+        return;
+    }
+
+    await db.delete(reactions)
+        .where(and(
+            eq(reactions.userId, currentUser.id),
+            eq(reactions.postId, postId)
+        ));
+
+    res.status(204).send();
 });

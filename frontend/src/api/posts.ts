@@ -1,4 +1,4 @@
-import type { CreatePostInput, Post, UpdatePostInput } from "@/types/post";
+import type { CreatePostInput, Post, RemoveReactionInput, SetReactionInput, UpdatePostInput } from "@/types/post";
 import {api} from "./client";
 
 export async function getPosts(): Promise<Post[]>{
@@ -23,4 +23,24 @@ export async function updatePost(id: string, input: UpdatePostInput) : Promise<P
 
 export async function deletePost(id: string) : Promise<void>{
     await api.delete<void>(`/posts/${id}`);
+}
+
+export async function setReaction(input: SetReactionInput) : Promise<void>{
+
+    const {postId, expectedUserId, reaction} = input;
+
+    await api.put<void>(
+        `/posts/${encodeURIComponent(postId)}/reaction`,
+        {expectedUserId, reaction}
+    );
+}
+
+export async function removeReaction(input: RemoveReactionInput) : Promise<void>{
+
+    const {postId, expectedUserId} = input;
+
+    await api.delete<void>(
+        `/posts/${encodeURIComponent(postId)}/reaction`,
+        {data: {expectedUserId}}
+    );
 }
