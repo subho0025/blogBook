@@ -6,14 +6,33 @@ export async function getPosts(): Promise<Post[]>{
     return response.data;
 }
 
-export async function createPost(input: CreatePostInput) : Promise<Post>{
-    const response = await api.post<Post>("/posts", input);
+export async function createPost(input: CreatePostInput): Promise<Post>{
+    if(!input.image){
+        const response = await api.post<Post>("/posts", input);
+        return response.data;
+    }
+
+    const form = new FormData();
+
+    form.append("content", input.content);
+    form.append("expectedAuthorId", input.expectedAuthorId);
+    form.append("image", input.image);
+
+    const response = await api.post<Post>("/posts", form, {
+        timeout: 60000
+    });
     return response.data;
 }
 
 export async function getPost(id: string): Promise<Post>{
     const response = await api.get<Post>(`/posts/${id}`);
     return response.data;
+}
+
+export function getPostImageUrl(id: string){
+    return api.getUri({
+        url: `/posts/${encodeURIComponent(id)}/image`
+    });
 }
 
 export async function updatePost(id: string, input: UpdatePostInput) : Promise<Post>{

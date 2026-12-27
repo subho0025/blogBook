@@ -12,11 +12,13 @@ export interface Post{
     viewerReaction: Reaction | null;
     viewerId: string | null;
     commentCount: number;
+    hasImage: boolean;
 }
 
 export interface CreatePostInput {
     content: string;
     expectedAuthorId: string;
+    image?: File;
 }
 
 export interface UpdatePostInput{

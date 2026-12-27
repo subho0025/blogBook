@@ -1,0 +1,1 @@
+ALTER TABLE "Posts" ADD COLUMN "image_public_id" text;

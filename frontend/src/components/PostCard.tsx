@@ -4,6 +4,7 @@ import { ReactionButtons } from "./ReactionButtons";
 import type { Post } from "@/types/post";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Link, useLocation } from "react-router-dom";
+import { PostImage } from "./PostImage";
 
 export interface PostCardProps{
     post: Post;
@@ -82,8 +83,14 @@ export function PostCard({post, clickable} : PostCardProps){
 
             </CardHeader>
 
-            <CardContent className="whitespace-pre-wrap wrap-anywhere px-4 text-sm leading-relaxed text-card-foreground sm:px-6 sm:text-base">
-                {post.content}
+            <CardContent className="space-y-4 px-4 sm:px-6">
+                <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-card-foreground sm:text-base">
+                    {post.content}
+                </p>
+
+                {post.hasImage &&
+                    <PostImage key={post.id} postId={post.id} author={author}/>
+                }
             </CardContent>
 
             <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-transparent px-4 py-2.5 sm:px-6">

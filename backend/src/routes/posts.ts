@@ -12,6 +12,9 @@ import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { reactionFields } from "../services/reactions.js";
 import { commentFields } from "../services/comments.js";
+import { deleteImage, fetchPostImage, uploadImage } from "../services/cloudinary.js";
+import { parsePostImage } from "../middleware/uploadImage.js";
+import { pipeline } from "node:stream/promises";
 
 export const postsRouter = Router();
 
@@ -19,7 +22,8 @@ const postFields = {
     id: posts.id,
     content: posts.content,
     createdAt: posts.createdAt,
-    authorId: posts.author_id
+    authorId: posts.author_id,
+    hasImage: sql<boolean>`${posts.imagePublicId} IS NOT NULL`
 };
 
 const postWithAuthor = {
@@ -37,7 +41,16 @@ const postReturningFields = {
     )`
 };
 
-postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>{
+async function cleanupImage(publicId: string){
+    try{
+        await deleteImage(publicId);
+    }
+    catch{
+        console.error("Image cleanup failed:", publicId);
+    }
+}
+
+postsRouter.post("/", requireAuth, requireOrigin, parsePostImage, async(req, res)=>{
 
     const parsed = createPostSchema.safeParse(req.body);
 
@@ -65,13 +78,44 @@ postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>
         return;
     }
 
-    const [post] = await db.insert(posts)
-        .values({content: content.trim(), author_id: author.id})
-        .returning({
-            ...postReturningFields,
-            ...reactionFields(author.id),
-            ...commentFields()
-        });
+    let imagePublicId: string | null = null;
+
+    if(req.file){
+        try{
+            imagePublicId = await uploadImage(req.file.buffer);
+        }
+        catch{
+            res.status(502).json({
+                message: "Image upload failed."
+            });
+            return;
+        }
+    }
+
+    let insertSucceeded = false;
+
+    const [post] = await db.transaction(async(tx)=>{
+        const rows = await tx.insert(posts)
+            .values({
+                content: content.trim(),
+                author_id: author.id,
+                imagePublicId
+            })
+            .returning({
+                ...postReturningFields,
+                ...reactionFields(author.id),
+                ...commentFields()
+            });
+
+        insertSucceeded = true;
+        return rows;
+    }).catch(async(error)=>{
+        if(imagePublicId && !insertSucceeded){
+            await cleanupImage(imagePublicId);
+        }
+
+        throw error;
+    });
 
     res.status(201).json({...post, authorName: author.name});
 });
@@ -126,6 +170,56 @@ postsRouter.get("/:id", async(req, res)=>{
     }
 
     res.json(post);
+});
+
+postsRouter.get("/:id/image", async(req, res)=>{
+
+    res.set("Cache-Control", "no-store");
+
+    const parsed = postIDSchema.safeParse(req.params.id);
+    if(!parsed.success){
+        res.status(400).json({message: "Invalid post ID."});
+        return;
+    }
+
+    const [post] = await db.select({
+        imagePublicId: posts.imagePublicId
+    }).from(posts).where(eq(posts.id, parsed.data));
+
+    if(!post?.imagePublicId){
+        res.sendStatus(404);
+        return;
+    }
+
+    try{
+        const image = await fetchPostImage(post.imagePublicId);
+
+        const type = image.headers.get("content-type")
+            ?.split(";")[0]?.trim().toLowerCase();
+
+        if(image.status !== 200 || !image.body || !type ||
+            !["image/jpg, image/jpeg", "image/png", "image/webp"].includes(type)){
+            await image.body?.cancel();
+            res.sendStatus(image.status === 404 ? 404 : 502);
+            return;
+        }
+
+        res.set({
+            "Content-Type": type,
+            "X-Content-Type-Options": "nosniff",
+            "Cross-Origin-Resource-Policy": "same-site"
+        });
+
+        await pipeline(image.body, res);
+    }
+    catch{
+        if(res.destroyed) return;
+        if(res.headersSent){
+            res.destroy();
+            return;
+        }
+        res.sendStatus(502);
+    }
 });
 
 postsRouter.patch("/:id", requireAuth, requireOrigin, requireJSON, async (req, res)=>{
@@ -195,11 +289,18 @@ postsRouter.delete("/:id", requireAuth, requireOrigin, async (req, res)=>{
 
     const [result] = await db.delete(posts)
         .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
-        .returning({id: posts.id});
+        .returning({
+            id: posts.id,
+            imagePublicId: posts.imagePublicId
+        });
 
     if(!result){
         res.status(404).json({message: "Unsuccessful delete"});
         return;
+    }
+
+    if(result.imagePublicId){
+        await cleanupImage(result.imagePublicId);
     }
 
     return res.status(204).send();
