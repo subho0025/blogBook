@@ -1,19 +1,40 @@
+import { useEffect } from "react";
+import { MessageCircle } from "lucide-react";
+import { ReactionButtons } from "./ReactionButtons";
 import type { Post } from "@/types/post";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Link } from "react-router-dom";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Link, useLocation } from "react-router-dom";
 
 export interface PostCardProps{
     post: Post;
     clickable: boolean;
 }
 
+// The section may mount after the router processes the fragment on a cold load.
+function CommentAnchor(){
+    const {hash, key} = useLocation();
+
+    useEffect(()=>{
+        if(hash !== "#comments") return;
+        const section = document.getElementById("comments");
+        if(!section) return;
+
+        section.tabIndex = -1;
+        section.focus({preventScroll: true});
+        section.scrollIntoView({block: "start"});
+    }, [hash, key]);
+
+    return null;
+}
+
 export function PostCard({post, clickable} : PostCardProps){
 
+    const count = (post.commentCount ?? 0).toLocaleString("en-IN");
     const author = post.authorName ?? "Unknown author";
     const profilePath = post.authorUsername
         ? `/u/${encodeURIComponent(post.authorUsername)}`
         : null;
-    
+
     const avatar = (
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary ring-1 ring-primary/10 sm:size-12">
             {author.trim().charAt(0).toUpperCase() || "?"}
@@ -65,6 +86,20 @@ export function PostCard({post, clickable} : PostCardProps){
                 {post.content}
             </CardContent>
 
+            <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-transparent px-4 py-2.5 sm:px-6">
+                <ReactionButtons post={post}/>
+
+                <Link
+                    to={`/posts/${encodeURIComponent(post.id)}#comments`}
+                    aria-label={`View ${count} ${post.commentCount === 1 ? "comment" : "comments"}`}
+                    className="relative z-20 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <MessageCircle aria-hidden="true" className="size-4"/>
+                    <span className="tabular-nums">{count}</span>
+                </Link>
+            </CardFooter>
+
+            {!clickable && <CommentAnchor/>}
         </Card>
     );
 }

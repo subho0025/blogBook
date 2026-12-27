@@ -16,7 +16,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
     const {username=""} = useParams();
 
     const profile = useProfile(username, viewerId);
-    const posts = useProfilePosts(profile.data?.username ?? "");
+    const posts = useProfilePosts(profile.data?.username ?? "", viewerId);
 
     const follow = useFollowUser();
     const unfollow = useUnfollowUser();

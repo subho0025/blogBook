@@ -18,10 +18,22 @@ export function isSessionError(error: unknown){
         (response?.status === 409 && response.data?.code === "ACCOUNT_CHANGED");
 }
 
-function useRecoverSession(){
+export function useRecoverSession(){
     const refreshSession = useContext(ProfileSessionContext);
     return (error: unknown)=>{
         return isSessionError(error) ? refreshSession() : undefined;
+    };
+}
+
+export function useCheckViewer(viewerId: string | null | undefined){
+    const recover = useRecoverSession();
+
+    return (result: {viewerId: string | null})=>{
+        if(result.viewerId !== viewerId){
+            const error = new AccountChanged();
+            void recover(error);
+            throw error;
+        }
     };
 }
 
@@ -50,18 +62,14 @@ export function useMyProfile(userId?: string){
 }
 
 export function useProfile(rawUsername: string, viewerId: string | null | undefined){
-    const recover = useRecoverSession();
+    const checkViewer = useCheckViewer(viewerId);
     // Send whitespace-only paths to the validator so they still render "not found".
     const username = rawUsername.trim() || rawUsername;
     return useQuery({
         queryKey: ["profiles", "public", username, {viewerId}],
         queryFn: async()=>{
             const profile = await getProfile(username);
-            if(profile.viewerId !== viewerId){
-                const error = new AccountChanged();
-                void recover(error);
-                throw error;
-            }
+            checkViewer(profile);
             return profile;
         },
         enabled: !!username && viewerId!==undefined,
@@ -70,11 +78,18 @@ export function useProfile(rawUsername: string, viewerId: string | null | undefi
     });
 }
 
-export function useProfilePosts(username: string){
+export function useProfilePosts(username: string, viewerId: string | null | undefined){
+
+    const checkViewer = useCheckViewer(viewerId);
+
     return useQuery({
-        queryKey: ["profiles", "posts", username],
-        queryFn: ()=>getProfilePosts(username),
-        enabled: !!username,
+        queryKey: ["profiles", "posts", username, {viewerId}],
+        queryFn: async()=>{
+            const posts = await getProfilePosts(username);
+            posts.forEach(checkViewer);
+            return posts;
+        },
+        enabled: !!username && viewerId !== undefined,
         staleTime,
         retry: false
     });
@@ -127,10 +142,14 @@ export function useCreateProfile(){
             // Older posts may have been created before this author chose a username.
             const linkAuthor = (post: Post)=>post.authorId === userId
                 ? {...post, authorUsername: username} : post;
-            patchCached<Post[]>(client, {queryKey: ["posts"], exact: true},
-                posts=>posts?.some(post=>post.authorId === userId) ? posts.map(linkAuthor) : undefined);
-            patchCached<Post>(client, {queryKey: ["posts"], predicate: q=>q.queryKey.length === 2},
-                post=>post?.authorId === userId ? linkAuthor(post) : undefined);
+            patchCached<Post[]>(client, {queryKey: ["posts", "feed"]},
+                posts=>posts?.some(post=>post.authorId === userId)
+                    ? posts.map(linkAuthor) : undefined
+            );
+
+            patchCached<Post>(client, {queryKey: ["posts", "detail"]},
+                post=>post?.authorId === userId ? linkAuthor(post) : undefined
+            );
 
             await Promise.all([
                 client.invalidateQueries({queryKey: ["profiles", "me", userId], exact: true}),

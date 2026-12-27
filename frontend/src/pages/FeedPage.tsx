@@ -3,9 +3,9 @@ import { usePosts } from "../hooks/usePosts";
 import { Button } from "@/components/ui/button";
 import { FileText, RefreshCw } from "lucide-react";
 
-export function FeedPage() {
+export function FeedPage({viewerId}: {viewerId: string | null}){
 
-  const {data: posts, isPending, isError, isFetching, refetch} = usePosts();
+  const {data: posts, isPending, isError, isFetching, refetch} = usePosts(viewerId);
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">

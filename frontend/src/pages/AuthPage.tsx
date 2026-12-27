@@ -102,7 +102,7 @@ export function AuthPage({signup}: {signup: boolean}){
                             {busy ? "please wait..." : title}
                         </Button>
                         <Link className="block text-center text-sm text-muted-foreground hover:text-foreground hover:underline"
-                            to={signup ? "/login" : "/signup"} state={location.state}>
+                            to={signup ? "/login" : "/signup"} state={location.state} replace={!!location.state?.postId}>
                             {signup ? "Already have an account? SignIn" : "Create Account"}
                         </Link>
                     </form>
