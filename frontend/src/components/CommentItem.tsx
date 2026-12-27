@@ -159,7 +159,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
                         {!viewerId && !deleted && !pending && (
                             <Link
                                 to="/login"
-                                state={{postId: comment.postId}}
+                                state={{postId: comment.postId, fromComments: true}}
                                 className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:bg-accent hover:text-primary"
                             >
                                 <MessageCircle className="size-3.5"/>

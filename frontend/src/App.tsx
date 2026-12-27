@@ -49,7 +49,11 @@ function AppRoutes(){
 
     function authPage(signup: boolean){
         if(user){
-            const {postId, choice} = location.state ?? {};
+            const {postId, choice, fromComments} = location.state ?? {};
+
+            if(typeof postId === "string" && fromComments === true){
+                return <Navigate to={`/posts/${encodeURIComponent(postId)}#comments`} replace />;
+            }
 
             if(typeof postId === "string" &&
                 (choice === "like" || choice === "dislike")){

@@ -45,16 +45,17 @@ function cancelRead(client: QueryClient, key: QueryKey){
 }
 
 async function changeCounts(client: QueryClient, postId: string, delta: 1 | -1, parentId?: string | null){
-    const copies = client.getQueriesData<Post | Post[]>({
-        predicate: ({queryKey: [group, page]})=>
-            (group === "posts" && (page === "feed" || page === "detail")) ||
+    const postQueries = ()=>client.getQueryCache().findAll({
+        predicate: ({queryKey: [group, page, id]})=>
+            (group === "posts" && (page === "feed" || (page === "detail" && id === postId))) ||
             (group === "profiles" && page === "posts")
     });
-
-    const keys = copies.filter(([, data])=>Array.isArray(data)
+    const containsPost = (data: unknown)=>Array.isArray(data)
         ? data.some(post=>post.id === postId)
-        : data?.id === postId
-    ).map(([key])=>key);
+        : (data as Post | undefined)?.id === postId;
+
+    const keys = postQueries().filter(query=>containsPost(query.state.data))
+        .map(query=>query.queryKey);
 
     // A nested parent lives in its own parent's list.
     const parent = parentId && client.getQueriesData<CommentRow[]>({queryKey: ["comments", postId]})
@@ -91,15 +92,37 @@ async function changeCounts(client: QueryClient, postId: string, delta: 1 | -1, 
         undo.set(key, ()=>adjust(-1));
     }
 
-    // A GET replaces our count. A local change such as a like leaves it in place.
+    // GETs and full post saves replace our counts. Local patches preserve updatedAt.
     const stop = client.getQueryCache().subscribe(event=>{
         if(event.type === "removed" ||
-            (event.type === "updated" && event.action.type === "success" && !event.action.manual)){
+            (event.type === "updated" && event.action.type === "success" &&
+                (!event.action.manual || event.action.dataUpdatedAt === undefined))){
             undo.delete(event.query.queryKey);
         }
     });
 
+    async function reconcile(){
+        // Only refresh a count if a server response replaced or missed our patch.
+        async function refresh(key: QueryKey){
+            await cancelRead(client, key);
+            if(!undo.has(key)){
+                await client.invalidateQueries({queryKey: key, exact: true});
+            }
+        }
+
+        const updates = postQueries().map(async query=>{
+            if(query.state.data === undefined && query.state.fetchStatus === "fetching"){
+                // A page opened during the write still needs its initial rows.
+                await query.promise?.catch(()=>undefined);
+            }
+            if(containsPost(query.state.data)) await refresh(query.queryKey);
+        });
+        if(parent) updates.push(refresh(parent[0]));
+        await Promise.all(updates);
+    }
+
     return {
+        reconcile,
         rollback: ()=>undo.forEach(restore=>restore()),
         stop
     };
@@ -132,7 +155,7 @@ export function useCreateComment(){
                 cancelRead(client, key)
             ]);
 
-            patch<CommentRow[]>(client, key, rows=>[...rows, draft]);
+            patch<CommentRow[]>(client, key, rows=>parentId ? [...rows, draft] : [draft, ...rows]);
             return {key, draft, counts};
         },
 
@@ -145,7 +168,8 @@ export function useCreateComment(){
 
         onSettled: (_data, _error, _input, context)=>context?.counts.stop(),
 
-        onSuccess: async(saved, _input, {key, draft})=>{
+        onSuccess: async(saved, _input, {key, draft, counts})=>{
+            const reconciled = counts.reconcile();
             const query = client.getQueryCache().find({queryKey: key, exact: true});
             if(query?.state.data === undefined){
                 // If the user just opened this thread, let the first GET finish.
@@ -163,10 +187,12 @@ export function useCreateComment(){
                     authorName: saved.authorName === undefined ? draft.authorName : saved.authorName,
                     authorUsername: saved.authorUsername === undefined ? draft.authorUsername : saved.authorUsername
                 };
-                return [...rest, comment].sort((a,b)=>
+                const direction = saved.parentId ? 1 : -1;
+                return [...rest, comment].sort((a,b)=>direction * (
                     Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id)
-                );
+                ));
             });
+            await reconciled;
         }
     });
 }
@@ -192,7 +218,10 @@ async function beginChange(client: QueryClient, comment: Comment, fields: Partia
     replace({...optimistic, pending: true});
     return {
         rollback: ()=>replace(previous, true),
-        commit: (saved: Comment = optimistic)=>replace({...optimistic, ...saved})
+        commit: async(saved: Comment = optimistic)=>{
+            await cancelRead(client, key);
+            replace({...optimistic, ...saved});
+        }
     };
 }
 
@@ -229,7 +258,9 @@ export function useDeleteComment(){
             const counts = await changeCounts(client, comment.postId, -1);
             return {change, counts};
         },
-        onSuccess: (_data, _input, context)=>context.change.commit(),
+        onSuccess: async(_data, _input, context)=>{
+            await Promise.all([context.change.commit(), context.counts.reconcile()]);
+        },
         onError: (_error, _input, context)=>{
             context?.change.rollback();
             context?.counts.rollback();

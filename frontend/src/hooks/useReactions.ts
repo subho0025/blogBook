@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useRecoverSession } from "./useProfiles";
 import { setReaction, removeReaction } from "@/api/posts";
 import type { Post, Reaction } from "@/types/post";
 
@@ -38,12 +39,16 @@ function patchReaction(client: QueryClient, key: QueryKey, id: string, next: Cho
         updatedAt: state.dataUpdatedAt
     });
 
+    if(state.isInvalidated){
+        void client.invalidateQueries({queryKey: key, exact: true, refetchType: "none"});
+    }
     return previous;
 }
 
 export function useReaction(post: Post){
 
     const client = useQueryClient();
+    const recover = useRecoverSession();
 
     const {id, viewerId, viewerReaction, authorUsername} = post;
     const mutationKey = ["reaction", id, viewerId];
@@ -75,19 +80,57 @@ export function useReaction(post: Post){
                     predicate: query=>query.state.data !== undefined
                 })
             ));
-            return keys.map(key=>({
+            const cache = client.getQueryCache();
+            const changes = keys.map(key=>({
                 key,
+                originalKey: cache.find({queryKey: key, exact: true})?.queryKey,
                 previous: patchReaction(client, key, id, next)
+            }));
+
+            // Local patches preserve updatedAt. A GET or full post save supersedes our rollback.
+            const replaced = new Set<QueryKey>();
+            const stop = cache.subscribe(event=>{
+                if(event.type === "updated" && event.action.type === "success" &&
+                    (!event.action.manual || event.action.dataUpdatedAt === undefined)){
+                    const key = event.query.queryKey;
+                    if(changes.some(change=>change.originalKey === key)) replaced.add(key);
+                }
+            });
+            return {changes, replaced, stop};
+        },
+
+        onSuccess: async(_data, next, {changes})=>{
+            await Promise.all(changes.map(async({key})=>{
+                const filters = {queryKey: key, exact: true};
+                const query = client.getQueryCache().find(filters);
+                if(!query) return;
+
+                // A newly opened page needs its complete response before we can patch it.
+                if(query.state.data === undefined){
+                    await query.promise?.catch(()=>undefined);
+                }else{
+                    await client.cancelQueries(filters);
+                }
+                patchReaction(client, key, id, next);
             }));
         },
 
-        onError: (_error, next, changes)=>{
-            for(const {key, previous} of changes ?? []){
-                if(previous !== undefined){
+        onError: (error, next, context)=>{
+            for(const {key, originalKey, previous} of context?.changes ?? []){
+                if(previous === undefined || !originalKey) continue;
+
+                const filters = {queryKey: key, exact: true};
+                if(client.getQueryCache().find(filters)?.queryKey !== originalKey) continue;
+                if(context?.replaced.has(originalKey)){
+                    void client.invalidateQueries(filters);
+                }else{
                     patchReaction(client, key, id, previous, next);
                 }
             }
-        }
+            return recover(error);
+        },
+
+        onSettled: (_data, _error, _next, context)=>context?.stop()
     });
 
     function react(choice: Reaction){

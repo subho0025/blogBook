@@ -18,7 +18,7 @@ export function isSessionError(error: unknown){
         (response?.status === 409 && response.data?.code === "ACCOUNT_CHANGED");
 }
 
-function useRecoverSession(){
+export function useRecoverSession(){
     const refreshSession = useContext(ProfileSessionContext);
     return (error: unknown)=>{
         return isSessionError(error) ? refreshSession() : undefined;

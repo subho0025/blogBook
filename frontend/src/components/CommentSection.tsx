@@ -30,7 +30,7 @@ export function CommentSection({postId, viewerId, commentCount}: CommentSectionP
                 <CommentForm key={viewerId} postId={postId} viewerId={viewerId}/>
             ) : (
                 <p className="rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground">
-                    <Link to="/login" state={{postId}}
+                    <Link to="/login" state={{postId, fromComments: true}}
                         className="font-medium text-primary underline-offset-4 hover:underline">
                         Sign in
                     </Link>{" "}to join the conversation.
