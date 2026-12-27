@@ -5,6 +5,7 @@ import { usePost } from "@/hooks/usePosts";
 import { isAxiosError } from "axios";
 import { ArrowLeft, CircleAlert, FileQuestion, Link2Off, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { CommentSection } from "@/components/CommentSection";
 
 export function PostPage({viewerId}: {viewerId: string | null}){
 
@@ -121,6 +122,14 @@ export function PostPage({viewerId}: {viewerId: string | null}){
             }
 
             {id && post && !notFound && <PostCard post={post} clickable={false} />}
+            {id && post && !notFound && (
+                <CommentSection
+                    key={post.id}
+                    postId={post.id}
+                    viewerId={viewerId}
+                    commentCount={post.commentCount ?? 0}
+                />
+            )}
 
         </main>
     )

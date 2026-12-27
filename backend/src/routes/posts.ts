@@ -11,6 +11,7 @@ import { reactions } from "../db/schema/interactions.js";
 import { auth } from "../lib/auth.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { reactionFields } from "../services/reactions.js";
+import { commentFields } from "../services/comments.js";
 
 export const postsRouter = Router();
 
@@ -68,7 +69,8 @@ postsRouter.post("/", requireAuth, requireOrigin, requireJSON, async(req, res)=>
         .values({content: content.trim(), author_id: author.id})
         .returning({
             ...postReturningFields,
-            ...reactionFields(author.id)
+            ...reactionFields(author.id),
+            ...commentFields()
         });
 
     res.status(201).json({...post, authorName: author.name});
@@ -84,7 +86,8 @@ postsRouter.get("/", async(req, res)=>{
 
     const result = await db.select({
         ...postWithAuthor,
-        ...reactionFields(session?.user.id)
+        ...reactionFields(session?.user.id),
+        ...commentFields()
     }).from(posts)
     .leftJoin(user, eq(posts.author_id, user.id))
     .leftJoin(profiles, eq(posts.author_id, profiles.userId))
@@ -110,7 +113,8 @@ postsRouter.get("/:id", async(req, res)=>{
 
     const [post] = await db.select({
         ...postWithAuthor,
-        ...reactionFields(session?.user.id)
+        ...reactionFields(session?.user.id),
+        ...commentFields()
     }).from(posts)
     .leftJoin(user, eq(posts.author_id, user.id))
     .leftJoin(profiles, eq(posts.author_id, profiles.userId))
@@ -158,7 +162,8 @@ postsRouter.patch("/:id", requireAuth, requireOrigin, requireJSON, async (req, r
         .where(and(eq(posts.id, id), eq(posts.author_id, author.id)))
         .returning({
             ...postReturningFields,
-            ...reactionFields(author.id)
+            ...reactionFields(author.id),
+            ...commentFields()
         });
 
     if(!result){

@@ -43,6 +43,13 @@
       "when": 1798262797209,
       "tag": "0005_create_post_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798347368209,
+      "tag": "0006_create_comments",
+      "breakpoints": true
     }
   ]
 }

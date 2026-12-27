@@ -11,6 +11,7 @@ export interface Post{
     dislikeCount: number;
     viewerReaction: Reaction | null;
     viewerId: string | null;
+    commentCount: number;
 }
 
 export interface CreatePostInput {

@@ -8,6 +8,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { profilesRouter } from "./routes/profiles.js";
 import { postsRouter } from "./routes/posts.js";
+import { commentsRouter } from "./routes/comments.js";
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ app.use(express.json());
 
 app.use("/api/profiles", profilesRouter);
 app.use("/api/posts", postsRouter);
+app.use("/api", commentsRouter);
 
 app.get("/api/health", (req, res)=>{
     res.status(200).json({

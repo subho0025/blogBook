@@ -150,11 +150,3 @@ export function useDeletePost(id: string){
       }
     });
 }
-
-
-function refreshReactions(client: QueryClient){
-    return Promise.all([
-        client.invalidateQueries({queryKey: ["posts"]}),
-        client.invalidateQueries({queryKey: ["profiles", "posts"]})
-    ]);
-}

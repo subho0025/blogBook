@@ -8,7 +8,8 @@ export default defineConfig({
     "./src/db/schema/auth-schema.ts",
     "./src/db/schema/profiles.ts",
     "./src/db/schema/follows.ts",
-    "./src/db/schema/interactions.ts"
+    "./src/db/schema/interactions.ts",
+    "./src/db/schema/comments.ts"
   ],
   out: "./drizzle",
   dialect: "postgresql",
