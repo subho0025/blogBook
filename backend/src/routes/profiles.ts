@@ -263,6 +263,7 @@ profilesRouter.get("/:username/posts", async(req, res)=>{
             content: posts.content,
             createdAt: posts.createdAt,
             authorId: posts.author_id,
+            hasImage: sql<boolean>`${posts.imagePublicId} IS NOT NULL`,
             ...reactionFields(session?.user.id),
             ...commentFields()
         },

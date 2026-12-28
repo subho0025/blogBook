@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent, type ChangeEvent } from "react";
 import { useDraft } from "@/hooks/useDraft";
 import { useCreatePost } from "@/hooks/usePosts";
 
@@ -9,10 +9,20 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Loader2, RefreshCw, Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { authClient } from "@/lib/auth-client";
+import { ImagePlus, X } from "lucide-react";
 
 interface WritePageProps{
     userId: string;
 }
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const IMAGE_TYPES = [
+    "image/jpg",
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+];
 
 export function WritePage({userId} : WritePageProps){
 
@@ -32,6 +42,24 @@ export function WritePage({userId} : WritePageProps){
     const sessionCheckFailed = checkFailed || !!sessionError;
     const rechecking = checkingSession || (authProblem && isRefetching);
     const retrySession = authProblem && sessionCheckFailed;
+
+    const [image, setImage] = useState<File | null>(null);
+    const [imageError, setImageError] = useState("");
+
+    const imageInput = useRef<HTMLInputElement>(null);
+    const imagePreview = useRef<HTMLImageElement>(null);
+
+    useEffect(()=>{
+        if(!image || !imagePreview.current) return;
+
+        const url = URL.createObjectURL(image);
+
+        imagePreview.current.src = url;
+
+        return ()=>{
+            URL.revokeObjectURL(url);
+        };
+    }, [image]);
 
     useEffect(()=>{
         mounted.current = true;
@@ -53,6 +81,31 @@ export function WritePage({userId} : WritePageProps){
         }
     }
 
+    function handleImageChange(event: ChangeEvent<HTMLInputElement>){
+        const file = event.target.files?.[0];
+
+        event.target.value = "";
+
+        if(!file) return;
+        if(!IMAGE_TYPES.includes(file.type)){
+            setImageError("Only JPEG, PNG and WebP images are allowed.");
+            return;
+        }
+
+        if(file.size > MAX_IMAGE_SIZE){
+            setImageError("Image cannot exceed 5 MB.");
+            return;
+        }
+
+        setImage(file);
+        setImageError("");
+    }
+
+    function removeImage(){
+        setImage(null);
+        setImageError("");
+    }
+
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>){
         event.preventDefault();
         if(publishing || rechecking) return;
@@ -68,7 +121,8 @@ export function WritePage({userId} : WritePageProps){
         try{
             await createPost.mutateAsync({
                 content: content.trim(),
-                expectedAuthorId: userId
+                expectedAuthorId: userId,
+                ...(image && {image})
             });
         }catch(err){
             const response = isAxiosError(err) ? err.response : undefined;
@@ -85,6 +139,8 @@ export function WritePage({userId} : WritePageProps){
 
         const unchanged = finishPublish({ok: true});
         if(!mounted.current || !unchanged) return;
+
+        setImage(null);
 
         if(sessionError) void checkSession();
         navigate("/", {replace: true});
@@ -121,6 +177,35 @@ export function WritePage({userId} : WritePageProps){
                             disabled={createPost.isPending} aria-label="Editor"
                             className="min-h-48 resize-y rounded-xl border-none bg-transparent p-3 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring sm:min-h-64 sm:text-lg"/>
 
+                        <input ref={imageInput} type="file"
+                            accept={IMAGE_TYPES.join(",")}
+                            onChange={handleImageChange}
+                            disabled={createPost.isPending} hidden
+                        />
+
+                        {image &&
+                            <div className="relative overflow-hidden rounded-xl border bg-muted/30">
+                                <img ref={imagePreview}
+                                    alt="Selected image preview"
+                                    className="max-h-96 w-full object-contain"
+                                />
+
+                                <Button type="button" size="icon"
+                                    variant="secondary" aria-label="Remove image"
+                                    disabled={createPost.isPending} onClick={removeImage}
+                                    className="absolute top-3 right-3 size-8 rounded-full bg-black/60 text-white hover:bg-black/80"
+                                >
+                                    <X className="size-4"/>
+                                </Button>
+                            </div>
+                        }
+
+                        {imageError &&
+                            <p role="alert" className="text-sm text-destructive">
+                                {imageError}
+                            </p>
+                        }
+
                         {!!error &&
                             <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                                 {getErrorMessage()}
@@ -130,6 +215,15 @@ export function WritePage({userId} : WritePageProps){
                     </CardContent>
 
                     <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 sm:px-6">
+
+                        <Button type="button" variant="ghost"
+                            size="sm" disabled={createPost.isPending}
+                            onClick={()=>imageInput.current?.click()}
+                            className="gap-2 rounded-xl text-primary hover:text-primary"
+                        >
+                            <ImagePlus className="size-5"/>
+                            {image ? "Replace image" : "Add image"}
+                        </Button>
 
                         {content &&
                             <span className="text-xs tabular-nums text-muted-foreground sm:text-sm">
