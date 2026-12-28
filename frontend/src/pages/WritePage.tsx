@@ -178,7 +178,7 @@ export function WritePage({userId} : WritePageProps){
                             className="min-h-48 resize-y rounded-xl border-none bg-transparent p-3 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring sm:min-h-64 sm:text-lg"/>
 
                         <input ref={imageInput} type="file"
-                            accept="image/jpg image/jpeg,image/png,image/webp"
+                            accept={IMAGE_TYPES.join(",")}
                             onChange={handleImageChange}
                             disabled={createPost.isPending} hidden
                         />

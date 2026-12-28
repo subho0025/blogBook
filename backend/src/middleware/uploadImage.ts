@@ -44,7 +44,7 @@ export const parsePostImage: RequestHandler = (req, res, next)=>{
             return;
         }
 
-        if(req.file && !["image/jpg, image/jpeg", "image/png", "image/webp"]
+        if(req.file && !["image/jpg", "image/jpeg", "image/png", "image/webp"]
             .includes(req.file.mimetype)){
             res.status(415).json({
                 message: "Only JPG, JPEG, PNG and WebP images are allowed."

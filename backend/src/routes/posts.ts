@@ -198,7 +198,7 @@ postsRouter.get("/:id/image", async(req, res)=>{
             ?.split(";")[0]?.trim().toLowerCase();
 
         if(image.status !== 200 || !image.body || !type ||
-            !["image/jpg, image/jpeg", "image/png", "image/webp"].includes(type)){
+            !["image/jpg", "image/jpeg", "image/png", "image/webp"].includes(type)){
             await image.body?.cancel();
             res.sendStatus(image.status === 404 ? 404 : 502);
             return;
