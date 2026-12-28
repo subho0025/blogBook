@@ -9,6 +9,7 @@ import { auth } from "./lib/auth.js";
 import { profilesRouter } from "./routes/profiles.js";
 import { postsRouter } from "./routes/posts.js";
 import { commentsRouter } from "./routes/comments.js";
+import { security } from "./middleware/security.js";
 
 dotenv.config();
 
@@ -22,6 +23,15 @@ app.use(cors({
     credentials: true
 }));
 
+app.get("/api/health", (req, res)=>{
+    res.status(200).json({
+        success: true,
+        message: "Server is running successfully"
+    });
+});
+
+app.use("/api", security);
+
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
@@ -29,13 +39,6 @@ app.use(express.json());
 app.use("/api/profiles", profilesRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api", commentsRouter);
-
-app.get("/api/health", (req, res)=>{
-    res.status(200).json({
-        success: true,
-        message: "Server is running successfully"
-    });
-});
 
 app.get("/api/health/db", async (req, res)=>{
     try{
