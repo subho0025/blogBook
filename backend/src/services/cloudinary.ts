@@ -1,9 +1,5 @@
-import "dotenv/config";
+import "../lib/env.js";
 import { v2 as cloudinary } from "cloudinary";
-
-if(!process.env.CLOUDINARY_URL){
-    throw new Error("CLOUDINARY_URL is required.");
-}
 
 export function uploadImage(buffer: Buffer): Promise<string>{
     return new Promise((resolve, reject)=>{

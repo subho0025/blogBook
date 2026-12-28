@@ -1,14 +1,8 @@
-import dotenv from "dotenv";
+import { env } from "./env.js";
 import arcjet, { shield, detectBot, slidingWindow } from "@arcjet/node";
 
-dotenv.config();
-
-if(!process.env.ARCJET_KEY){
-    throw new Error("ARCJET_KEY is required.");
-}
-
 const aj = arcjet({
-    key: process.env.ARCJET_KEY,
+    key: env.ARCJET_KEY,
     characteristics: ["ip.src"],
     rules: [
         shield({mode: "LIVE"}),
