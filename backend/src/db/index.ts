@@ -2,10 +2,6 @@ import { env } from "../lib/env.js";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-if(!process.env.DB_URL){
-    throw new Error("DB_URL is required.");
-}
-
 const pool = new Pool({
     connectionString: env.DB_URL,
     max: 10,

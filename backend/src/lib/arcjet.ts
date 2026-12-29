@@ -17,6 +17,7 @@ function limit(max: number){
     return aj.withRule(
         slidingWindow({
             mode: "LIVE",
+            characteristics: ["ip.src", "policy"],
             interval: "1m",
             max
         })

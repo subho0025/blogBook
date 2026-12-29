@@ -27,7 +27,7 @@ export const security: RequestHandler = async(req, res, next)=>{
     let decision;
 
     try{
-        decision = await client.protect(req);
+        decision = await client.protect(req, {policy});
     }catch{
         decision = null;
     }

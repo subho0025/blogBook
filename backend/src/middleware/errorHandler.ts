@@ -28,11 +28,27 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next)=>{
         });
     }
 
+    const status = [err?.status, err?.statusCode].find(
+        value => Number.isInteger(value) && value >= 400 && value < 500
+    );
+
+    if(status){
+        return res.status(status).json({
+            code: "REQUEST_ERROR",
+            message: "The request could not be processed."
+        });
+    }
+
+    const location = err instanceof Error
+        ? err.stack?.match(/^\s+at .*?([\w.-]+\.[jt]s:\d+:\d+)\)?$/m)?.[1]
+        : undefined;
+
     console.error("Unhandled request error:", {
         method: req.method,
         route: req.route?.path,
         name: err?.name,
-        code: err?.code
+        code: err?.code,
+        location
     });
 
     return res.status(500).json({
