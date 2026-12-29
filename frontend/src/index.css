@@ -50,7 +50,7 @@
 
 :root {
     color-scheme: light;
-    --primary: #006bc2;
+    --primary: #0057a3;
     --primary-foreground: #ffffff;
     --ring: var(--primary);
     --background: oklch(1 0 0);

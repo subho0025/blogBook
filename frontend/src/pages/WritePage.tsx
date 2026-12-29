@@ -156,7 +156,12 @@ export function WritePage({userId} : WritePageProps){
 
         if(!response) return "Could not confirm publication. Check the feed before retrying.";
         if(response.status === 400) return "Check your post and try again.";
-        if(response.status === 413) return "File too large. Choose an image under 5 MB.";
+        if(response.status === 413){
+            if(response.data?.code === "PAYLOAD_TOO_LARGE" || !image){
+                return "Post is too long. Shorten your text and try again.";
+            }
+            return "Image is too large. Choose an image up to 5 MB.";
+        }
         if(response.status === 415) return "Choose a JPEG, PNG or WebP image.";
         if(response.status === 429) return "Too many requests. Wait a moment before retrying.";
         if(response.status === 502 && response.data?.message === "Image upload failed."){

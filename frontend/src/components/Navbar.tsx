@@ -69,14 +69,14 @@ export function Navbar({user, status, onLogout} : NavbarProps){
     return (
         <header className="sticky top-0 z-50 border-b bg-background">
             <nav aria-label="Main"
-                className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
+                className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3 max-[360px]:flex-wrap">
 
                 <Link to="/" aria-label="BlogBook Home"
                     className="flex min-h-11 min-w-0 w-32 items-center sm:w-40">
                     <BlogBookLogo className="block h-auto w-full text-foreground"/>
                 </Link>
 
-                <div className="flex shrink-0 items-center text-sm sm:gap-2">
+                <div className="flex shrink-0 items-center text-sm sm:gap-2 ml-auto">
                     {user ? (
                         <>
                             <NavLink to="/" end aria-label="Home" className={navClass}>
