@@ -11,9 +11,24 @@ export function FeedPage({viewerId}: {viewerId: string | null}){
     <main className="mx-auto w-full max-w-2xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Latest Posts
-        </h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Latest Posts
+          </h1>
+
+          {!isPending && !isError && (
+              <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Refresh feed"
+                  title="Refresh feed"
+                  disabled={isFetching}
+                  onClick={()=>void refetch()}
+                  className="size-11 rounded-full text-muted-foreground hover:text-primary"
+              >
+                  <RefreshCw className={isFetching ? "motion-safe:animate-spin" : ""}/>
+              </Button>
+          )}
       </div>
 
       {isPending &&

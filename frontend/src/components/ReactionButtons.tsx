@@ -45,35 +45,45 @@ export function ReactionButtons({post}: ReactionButtonsProps){
         }
     },[location, navigate, post, react]);
 
-    return(
-        <div className="relative z-20 flex w-fit items-center gap-2">
+    const reactionClass =
+        "h-11 min-w-11 gap-1.5 rounded-full px-3 text-sm " +
+        "tabular-nums text-muted-foreground ";
 
-            {/* Like button */}
-            <Button type="button" variant="ghost"
-                size="sm" aria-label="Like"
+    return(
+        <div className="relative z-20 flex max-w-full flex-wrap items-center gap-1">
+
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Like"
                 aria-pressed={liked}
                 disabled={isPending}
                 onClick={()=>handleReaction("like")}
-                className={liked ? "text-primary" : "text-muted-foreground"}
+                className={reactionClass +
+                    "hover:text-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"}
             >
                 <ThumbsUp className={liked ? "size-4 fill-current" : "size-4"}/>
                 {post.likeCount}
             </Button>
 
-            {/* Dislike button */}
-            <Button type="button" variant="ghost"
-                size="sm" aria-label="Dislike"
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Dislike"
                 aria-pressed={disliked}
+                disabled={isPending}
                 onClick={()=>handleReaction("dislike")}
-                className={disliked ? "text-destructive" : "text-muted-foreground"}
+                className={reactionClass +
+                    "hover:text-destructive aria-pressed:bg-destructive/10 aria-pressed:text-destructive"}
             >
                 <ThumbsDown className={disliked ? "size-4 fill-current" : "size-4"}/>
                 {post.dislikeCount}
             </Button>
 
-            {/* Error message */}
             {isError && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="basis-full text-sm text-destructive">
                     Couldn't save your reaction. Try again.
                 </p>
             )}

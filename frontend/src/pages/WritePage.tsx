@@ -156,6 +156,18 @@ export function WritePage({userId} : WritePageProps){
 
         if(!response) return "Could not confirm publication. Check the feed before retrying.";
         if(response.status === 400) return "Check your post and try again.";
+        if(response.status === 413){
+            if(response.data?.code === "PAYLOAD_TOO_LARGE" || !image){
+                return "Post is too long. Shorten your text and try again.";
+            }
+            return "Image is too large. Choose an image up to 5 MB.";
+        }
+        if(response.status === 415) return "Choose a JPEG, PNG or WebP image.";
+        if(response.status === 429) return "Too many requests. Wait a moment before retrying.";
+        if(response.status === 502 && response.data?.message === "Image upload failed."){
+            return "Image upload failed. Retry or remove the image.";
+        }
+        if(response.status === 503) return "Publishing is temporarily unavailable. Try again shortly.";
         if(response.status === 403) return "You do not have permission to publish this post.";
         return "Failed to publish post. Please retry.";
     }
@@ -174,35 +186,65 @@ export function WritePage({userId} : WritePageProps){
 
                         <Textarea value={content} onChange={(e)=>edit(e.target.value, authProblem)}
                             placeholder="What's on your mind?"
-                            disabled={createPost.isPending} aria-label="Editor"
+                            disabled={publishing} aria-label="Editor"
                             className="min-h-48 resize-y rounded-xl border-none bg-transparent p-3 text-base leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring sm:min-h-64 sm:text-lg"/>
+
+                        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                            <span>JPEG, PNG or WebP · Up to 5 MB</span>
+
+                            <span className="tabular-nums">
+                                {content.length} {content.length === 1 ? "character" : "characters"}
+                            </span>
+                        </div>
 
                         <input ref={imageInput} type="file"
                             accept={IMAGE_TYPES.join(",")}
                             onChange={handleImageChange}
-                            disabled={createPost.isPending} hidden
+                            disabled={publishing} hidden
                         />
 
-                        {image &&
-                            <div className="relative overflow-hidden rounded-xl border bg-muted/30">
-                                <img ref={imagePreview}
+                        {image && (
+                            <figure className="overflow-hidden rounded-xl border bg-muted/30">
+
+                                <img
+                                    ref={imagePreview}
                                     alt="Selected image preview"
                                     className="max-h-96 w-full object-contain"
                                 />
 
-                                <Button type="button" size="icon"
-                                    variant="secondary" aria-label="Remove image"
-                                    disabled={createPost.isPending} onClick={removeImage}
-                                    className="absolute top-3 right-3 size-8 rounded-full bg-black/60 text-white hover:bg-black/80"
-                                >
-                                    <X className="size-4"/>
-                                </Button>
-                            </div>
-                        }
+                                <figcaption className="flex items-center gap-3 border-t bg-card py-1 pl-3 pr-1 text-sm">
+
+                                    <span
+                                        className="min-w-0 flex-1 truncate"
+                                        title={image.name}
+                                    >
+                                        {image.name}
+                                    </span>
+
+                                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                                        {Math.ceil(image.size / 1024)} KB
+                                    </span>
+
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label="Remove image"
+                                        disabled={publishing}
+                                        onClick={removeImage}
+                                        className="size-11 rounded-full hover:text-destructive"
+                                    >
+                                        <X className="size-4"/>
+                                    </Button>
+
+                                </figcaption>
+                            </figure>
+                        )}
 
                         {imageError &&
                             <p role="alert" className="text-sm text-destructive">
                                 {imageError}
+                                {image && " The previous image is still attached."}
                             </p>
                         }
 
@@ -217,22 +259,16 @@ export function WritePage({userId} : WritePageProps){
                     <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 sm:px-6">
 
                         <Button type="button" variant="ghost"
-                            size="sm" disabled={createPost.isPending}
+                            size="sm" disabled={publishing}
                             onClick={()=>imageInput.current?.click()}
-                            className="gap-2 rounded-xl text-primary hover:text-primary"
+                            className="h-11 gap-1.5 rounded-xl px-1 text-primary hover:text-primary sm:px-3"
                         >
                             <ImagePlus className="size-5"/>
                             {image ? "Replace image" : "Add image"}
                         </Button>
 
-                        {content &&
-                            <span className="text-xs tabular-nums text-muted-foreground sm:text-sm">
-                                {content.length} {content.length === 1 ? "character" : "characters"}
-                            </span>
-                        }
-
                         <Button type="submit" disabled={publishing || rechecking || (!retrySession && !content.trim())}
-                            className="ml-auto gap-2 rounded-xl px-5 transition-all duration-200 active:scale-95"
+                            className="ml-auto h-11 gap-2 rounded-xl px-3 sm:px-5"
                         >
                             {publishing || rechecking ? (
                                 <>

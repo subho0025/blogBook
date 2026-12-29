@@ -38,7 +38,7 @@ export function FollowList({username, type, count}: FollowListProps){
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
 
-                    <DialogDescription>
+                    <DialogDescription className="wrap-anywhere">
                         {type==="followers"
                             ? `People who follow @${username}`
                             : `People followed by @${username}`}
@@ -94,7 +94,7 @@ export function FollowList({username, type, count}: FollowListProps){
                             onClick={()=>setOpen(false)}
                             className="flex items-center gap-3 rounded-lg p-3 transition-colors hover:bg-muted/50"
                         >
-                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">
                                 {user.name.trim().charAt(0).toUpperCase() || "?"}
                             </div>
 

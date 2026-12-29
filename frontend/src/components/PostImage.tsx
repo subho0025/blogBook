@@ -13,7 +13,7 @@ export function PostImage({postId, author}: PostImageProps){
     const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
 
     return(
-        <div className="relative aspect-video overflow-hidden rounded-xl border border-border/60 bg-muted/30">
+        <div className="relative aspect-4/3 overflow-hidden rounded-xl border border-border/60 bg-muted/30 sm:aspect-video">
 
             {status === "loading" &&
                 <div
@@ -44,6 +44,7 @@ export function PostImage({postId, author}: PostImageProps){
                 </div>
             ) : (
                 <img
+                    crossOrigin="anonymous"
                     src={getPostImageUrl(postId)}
                     alt={`Image attached to ${author}'s post`}
                     loading="lazy"
