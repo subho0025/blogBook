@@ -1,96 +1,94 @@
 <p align="center">
-    <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-        <img src="assets/logo-light.svg" alt="BlogBook" width="300">
-    </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="BlogBook" width="340">
+  </picture>
 </p>
 
-<h3 align="center">A full-stack social blogging platform</h3>
+<p align="center">
+  <strong>A full-stack blogging platform with threaded discussions.</strong>
+</p>
 
-BlogBook is a social blogging application where people can publish posts, share images, follow other writers and participate in threaded conversations.
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/React_19-172B43?style=flat-square&amp;logo=react&amp;logoColor=61DAFB" alt="React 19">
+  <img src="https://img.shields.io/badge/Express_5-263548?style=flat-square&amp;logo=express&amp;logoColor=white" alt="Express 5">
+  <img src="https://img.shields.io/badge/PostgreSQL-336791?style=flat-square&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL">
+</p>
+
+<p align="center">
+  <a href="#preview"><strong>Preview</strong></a> &nbsp;·&nbsp;
+  <a href="#run-locally">Run locally</a> &nbsp;·&nbsp;
+  <a href="#engineering-documentation">Documentation</a>
+</p>
+
+Publish ideas, share images, follow writers and join conversations.
+
+## Preview
+
+[![BlogBook home feed with an image post and reactions](assets/screenshots/feed.webp)](assets/screenshots/feed.webp)
+
+<p align="center"><sub>Home feed · Image posts, reactions and navigation</sub></p>
+
+<details>
+<summary><strong>Threaded discussions</strong> — nested replies, lazy loading and soft deletion</summary>
+
+[![Nested comment threads with expanded replies and a deleted comment](assets/screenshots/threaded-comments.webp)](assets/screenshots/threaded-comments.webp)
+
+</details>
+
+<details>
+<summary><strong>User profiles and social connections</strong> — bios, post history and followers</summary>
+
+[![User profile with biography, follower counts and published posts](assets/screenshots/profile.webp)](assets/screenshots/profile.webp)
+
+[![Followers dialog listing the accounts that follow a writer](assets/screenshots/followers.webp)](assets/screenshots/followers.webp)
+
+</details>
+
+<details>
+<summary><strong>Mobile experience</strong> — responsive layout and dark theme</summary>
+
+<p align="center">
+  <a href="assets/screenshots/mobile-dark.webp"><img src="assets/screenshots/mobile-dark.webp" alt="BlogBook mobile profile in dark mode" width="300"></a>
+</p>
+
+</details>
+
+<sub>Screenshots from the application using fictional demo accounts.</sub>
 
 ## Features
 
-- Email and password authentication with session management.
-- Public feed, individual posts and user profiles.
-- Create, edit and delete posts with ownership-based authorization.
-- Image attachments uploaded to Cloudinary and served through the backend.
-- Like and dislike reactions with optimistic UI updates.
-- Threaded comments, nested replies and comment management.
-- User biographies, followers and following lists.
-- Responsive interface, persistent light/dark theme and text draft recovery.
-- Arcjet protection for bot detection, common web attacks and request rate limiting.
+- Email/password authentication, session management and recoverable drafts.
+- Post creation, editing, deletion and image attachments.
+- Optimistic reactions, nested replies and follow/unfollow.
+- Arcjet bot detection and rate limiting, plus origin checks and input validation.
 
 ## Tech stack
 
-| Layer | Technologies |
-| --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Lucide |
-| Routing and data | React Router, TanStack Query, Axios |
-| Backend | Node.js, Express, TypeScript, Zod |
-| Database | PostgreSQL (Neon), Drizzle ORM |
-| Authentication | Better Auth |
-| Image storage | Cloudinary, Multer |
-| Security | Arcjet, origin checks, input validation |
+| Client | API | Data & services |
+| --- | --- | --- |
+| React, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query | Node.js, Express, TypeScript, Zod, Better Auth | PostgreSQL (Neon), Drizzle ORM, Cloudinary, Arcjet |
 
-## Architecture
+## Engineering documentation
 
-The React frontend communicates with the Express REST API. Better Auth manages sessions, Drizzle handles database access, and the backend integrates with Cloudinary for image storage. Arcjet protects API traffic before application routes process requests.
+- [Architecture and system flows](docs/flowcharts.md) — API routing, reactions, threaded comments and image delivery.
+- [Development journal](docs/development-journal.md) — design decisions, trade-offs and failure handling.
 
-```text
-blogBook/
-├── frontend/        # React application
-│   └── src/         # Pages, components, API clients and query hooks
-├── backend/         # Express REST API
-│   ├── src/         # Routes, middleware, validators, services and database schema
-│   └── drizzle/     # Database migrations
-└── assets/          # BlogBook branding
-```
+## Run locally
 
-## Engineering Documentation
-
-- [Architecture and System Flows](docs/flowcharts.md)
-- [Development Journal and Design Decisions](docs/development-journal.md)
-
-## Getting started
-
-### Prerequisites
-
-- Node.js 22.21+ (22.x LTS) or 24.5+ and npm
-- A PostgreSQL database (local or hosted, such as Neon)
-- Cloudinary and Arcjet accounts
-
-Clone the repository.
-
-```bash
-git clone https://github.com/subho0025/blogBook.git
-cd blogBook
-```
+**Prerequisites** — Node.js 22.21+ (22.x) or 24.5+, npm, PostgreSQL, Cloudinary and Arcjet credentials.
 
 ### Backend
 
 ```bash
-cd backend
+git clone https://github.com/subho0025/blogBook.git
+cd blogBook/backend
 npm ci
 cp .env.example .env
 ```
 
-Configure `backend/.env` using your own development credentials.
-
-```dotenv
-PORT=5000
-CLIENT_URL=http://localhost:5173
-DB_URL=postgresql://USER:PASSWORD@HOST/DATABASE
-BETTER_AUTH_URL=http://localhost:5000
-BETTER_AUTH_SECRET=YOUR_RANDOM_SECRET
-CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME
-ARCJET_ENV=development
-ARCJET_KEY=YOUR_ARCJET_KEY
-```
-
-Generate a random authentication secret with `openssl rand -hex 32`. Keep the actual credentials in your local environment and use a development database for testing.
-
-Run the database migrations and start the API.
+In `backend/.env`, fill the four values left blank in the [environment template](backend/.env.example) — `DB_URL`, `BETTER_AUTH_SECRET`, `CLOUDINARY_URL` and `ARCJET_KEY`. Generate the secret with `openssl rand -hex 32`. Use `cloudinary://API_KEY:API_SECRET@CLOUD_NAME` for Cloudinary.
 
 ```bash
 npm run db:migrate
@@ -99,7 +97,7 @@ npm run dev
 
 ### Frontend
 
-Open another terminal from the repository root.
+In a second terminal from the repository root, run:
 
 ```bash
 cd frontend
@@ -108,27 +106,24 @@ cp .env.example .env
 npm run dev
 ```
 
-The default frontend environment is:
+Open [localhost:5173](http://localhost:5173). The default API URL is `http://localhost:5000/api`.
 
-```dotenv
-VITE_API_URL=http://localhost:5000/api
-```
-
-Open [http://localhost:5173](http://localhost:5173).
-
-## Production build
+<details>
+<summary><strong>Build and deploy</strong></summary>
 
 From the repository root:
 
 ```bash
-(cd frontend && npm run build && npm run lint)
+(cd frontend && npm run lint && npm run build)
 (cd backend && npm run build)
 ```
 
-The frontend build output is `frontend/dist/`. Serve it with a static host configured to return `index.html` for client-side routes. Start the compiled backend with `npm start` from `backend/`.
+- Set `VITE_API_URL` to the public API URL ending in `/api` before building. Serve `frontend/dist/` with an SPA fallback.
+- Configure the backend's `CLIENT_URL`, `BETTER_AUTH_URL`, production secrets and `ARCJET_ENV=production`. Apply database migrations and run `npm start` from `backend/`.
+- Check `GET /api/health` for process health and `GET /api/health/db` for database connectivity.
 
-Set the production frontend origin in `CLIENT_URL`, the public backend origin in `BETTER_AUTH_URL`, and the public API URL ending in `/api` in `VITE_API_URL`. Configure production secrets independently, set `ARCJET_ENV=production`, and apply migrations to the intended database before releasing.
+</details>
 
-The API exposes `GET /api/health` and `GET /api/health/db` for service and database checks.
+---
 
-Built by [Subhajit Maji](https://github.com/subho0025).
+<p align="center">Built by <a href="https://github.com/subho0025">Subhajit Maji</a></p>
