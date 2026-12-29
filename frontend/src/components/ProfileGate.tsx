@@ -6,7 +6,7 @@ import { Outlet } from "react-router-dom";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
-import { ArrowRight, AtSign, Loader2, UserRound } from "lucide-react";
+import { ArrowRight, AtSign, CircleAlert, Loader2, RefreshCw, UserRound } from "lucide-react";
 
 interface ProfileGateProps{
     userId?: string;
@@ -18,6 +18,7 @@ export function ProfileGate({userId}: ProfileGateProps){
     const createProfile = useCreateProfile();
 
     const [username, setUsername] = useState("");
+    const [retrying, setRetrying] = useState(false);
 
     const client = useQueryClient();
     const refreshSession = useContext(ProfileSessionContext);
@@ -30,28 +31,51 @@ export function ProfileGate({userId}: ProfileGateProps){
     if(!userId || (profile.data && !sessionError && !missing)) return <Outlet />;
 
     if(profile.isPending){
-        return <p>Checking profile...</p>
-    }
-
-    if(!missing){
         return (
-            <div role="alert">
-                <p>{sessionError ? "Please verify your account." : "Couldn't load your profile."}</p>
-                <Button disabled={profile.isFetching} onClick={async()=>{
-                    if(sessionError){
-                        await refreshSession();
-                        await client.refetchQueries({queryKey: ["profiles", "me", userId], exact: true, type: "active"});
-                    }else{
-                        await profile.refetch();
-                    }
-                }}>
-                    Retry
-                </Button>
+            <div role="status" className="mx-auto flex max-w-md items-center justify-center gap-2 px-4 py-12 text-sm text-muted-foreground">
+                <Loader2 className="size-4 motion-safe:animate-spin"/>
+                Checking profile...
             </div>
         );
     }
 
-    const valid = /^[a-z0-9_]+(?:\.[a-z0-9_]+)*$/.test(username.trim());
+    if(!missing){
+        return (
+            <div className="mx-auto w-full max-w-md px-3 py-8 sm:py-12">
+                <Card role="alert" className="items-center gap-4 rounded-2xl p-6 text-center">
+                    <div className="rounded-full bg-destructive/10 p-3 text-destructive">
+                        <CircleAlert className="size-6"/>
+                    </div>
+                    <p className="text-sm font-medium">
+                        {sessionError ? "Please verify your account." : "Couldn't load your profile."}
+                    </p>
+                    <Button variant="outline" className="h-11 rounded-xl px-5"
+                        disabled={retrying || profile.isFetching} onClick={async()=>{
+                            if(retrying || profile.isFetching) return;
+                            setRetrying(true);
+                            try{
+                                if(sessionError){
+                                    await refreshSession();
+                                    await client.refetchQueries({queryKey: ["profiles", "me", userId], exact: true, type: "active"});
+                                }else{
+                                    await profile.refetch();
+                                }
+                            }catch(error){
+                                console.warn("Could not retry profile check.", error);
+                            }finally{
+                                setRetrying(false);
+                            }
+                        }}>
+                        <RefreshCw className={retrying || profile.isFetching ? "size-4 motion-safe:animate-spin" : "size-4"}/>
+                        {retrying || profile.isFetching ? "Retrying..." : "Retry"}
+                    </Button>
+                </Card>
+            </div>
+        );
+    }
+
+    const valid = username.trim().length <= 30 &&
+        /^[a-z0-9_]+(?:\.[a-z0-9_]+)*$/.test(username.trim());
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>){
         event.preventDefault();
@@ -68,11 +92,16 @@ export function ProfileGate({userId}: ProfileGateProps){
         });
     }
 
-    const usernameTaken = isAxiosError(createProfile.error)
-        && createProfile.error.response?.data?.code === "USERNAME_TAKEN";
+    const response = isAxiosError(createProfile.error) ? createProfile.error.response : undefined;
+    const usernameTaken = response?.data?.code === "USERNAME_TAKEN";
+
+    const errorMessage = usernameTaken ? "That username is taken."
+        : response?.status === 429 ? "Too many requests. Wait a moment before trying again."
+        : response?.status === 503 ? "Profile setup is temporarily unavailable. Please try again shortly."
+        : "Could not create your profile. Please try again.";
 
     return (
-        <div className="mx-auto mt-16 w-full max-w-md px-4">
+        <div className="mx-auto w-full max-w-md px-3 py-8 sm:px-4 sm:py-12">
             <Card className="rounded-2xl border-border/60 shadow-sm">
                 <CardHeader>
                     <div className="mb-3 flex size-12 items-center
@@ -90,7 +119,7 @@ export function ProfileGate({userId}: ProfileGateProps){
                     </CardDescription>
                 </CardHeader>
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} aria-busy={createProfile.isPending}>
                     <CardContent className="space-y-3">
                         <div className="flex items-center justify-between">
                             <label htmlFor="username"
@@ -99,7 +128,7 @@ export function ProfileGate({userId}: ProfileGateProps){
                                 Username
                             </label>
 
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-xs tabular-nums text-muted-foreground">
                                 {username.length}/30
                             </span>
                         </div>
@@ -109,9 +138,10 @@ export function ProfileGate({userId}: ProfileGateProps){
                                 size-4 -translate-y-1/2 text-muted-foreground" />
 
                             <Input id="username" placeholder="username"
-                                className="h-11 pl-9" value={username}
+                                className="h-11 rounded-xl pl-9 text-base" value={username}
                                 required maxLength={30}
-                                autoCapitalize="none" spellCheck={false}
+                                autoComplete="username" autoCapitalize="none" spellCheck={false}
+                                aria-describedby="username-hint"
                                 disabled={createProfile.isPending}
                                 aria-invalid={(!!username && !valid) || usernameTaken}
                                 onChange={event=>{
@@ -123,9 +153,8 @@ export function ProfileGate({userId}: ProfileGateProps){
                             />
                         </div>
 
-                        <p className="text-xs text-muted-foreground">
-                            Use lowercase letters, numbers, underscores
-                            and periods.
+                        <p id="username-hint" className="text-xs text-muted-foreground">
+                            Use lowercase letters, numbers and underscores. Single periods are allowed between characters.
                         </p>
 
                         {username && !valid && (
@@ -135,10 +164,8 @@ export function ProfileGate({userId}: ProfileGateProps){
                         )}
 
                         {createProfile.isError && (
-                            <p role="alert" className="text-sm text-destructive">
-                                {usernameTaken
-                                    ? "That username is taken."
-                                    : "Could not create your profile. Please try again."}
+                            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                                {errorMessage}
                             </p>
                         )}
                     </CardContent>
@@ -146,7 +173,7 @@ export function ProfileGate({userId}: ProfileGateProps){
                     <CardFooter className="mt-6 flex-col gap-3">
                         <Button
                             type="submit"
-                            className="h-11 w-full"
+                            className="h-11 w-full rounded-xl"
                             disabled={!valid || createProfile.isPending}
                         >
                             {createProfile.isPending ? (

@@ -4,8 +4,9 @@ import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { useFollowUser, useProfile, useProfilePosts, useUnfollowUser } from "@/hooks/useProfiles";
 import { isAxiosError } from "axios";
-import { ArrowLeft, CircleAlert, FileText, Loader2, LogIn, RefreshCw, UserMinus, UserPlus, UserRoundX } from "lucide-react";
+import { ArrowLeft, CalendarDays, CircleAlert, FileText, Loader2, LogIn, RefreshCw, UserMinus, UserPlus, UserRoundX } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { BackButton } from "@/components/BackButton";
 
 interface ProfilePageProps{
     viewerId: string | null;
@@ -23,7 +24,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
 
     const navigate = useNavigate();
 
-    const pageClassName = "mx-auto w-full min-w-0 max-w-2xl space-y-5 px-3 py-4 sm:px-4 sm:py-6";
+const pageClassName = "mx-auto w-full min-w-0 max-w-2xl space-y-5 px-3 py-4 sm:px-6 sm:py-6";
     const stateCardClassName = "flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-card px-4 py-12 text-center shadow-sm sm:p-12";
 
     if(profile.isPending){
@@ -191,26 +192,21 @@ export function ProfilePage({viewerId}: ProfilePageProps){
 
     return (
         <div className={pageClassName}>
-                <Link to="/"
-                    className="group inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:border-primary/30 hover:bg-primary/5 hover:text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    <ArrowLeft className="size-4 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5" />
-                    Back to feed
-                </Link>
+                <BackButton />
 
                 <section className="space-y-5 rounded-2xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
                     <div className="flex items-center gap-3 sm:gap-4">
                         
-                        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-xl font-semibold sm:size-16 sm:text-2xl">
+                        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary ring-1 ring-primary/20 sm:size-16 sm:text-2xl">
                             {data.name.trim().charAt(0).toUpperCase() || "?"}
                         </div>
 
                         <div className="min-w-0 space-y-1">
-                            <h1 className="wrap-break-words text-xl font-bold tracking-tight sm:text-2xl">
+                            <h1 className="wrap-anywhere text-xl font-bold tracking-tight sm:text-2xl">
                                 {data.name}
                             </h1>
 
-                            <p className="wrap-break-words text-sm text-muted-foreground">
+                            <p className="wrap-anywhere text-sm text-muted-foreground">
                                 @{data.username}
                             </p>
                         </div>
@@ -218,7 +214,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                     </div>
 
                     {data.bio && (
-                        <p className="whitespace-pre-wrap wrap-break-words text-sm leading-relaxed">
+                        <p className="whitespace-pre-wrap wrap-anywhere text-base leading-7">
                             {data.bio}
                         </p>
                     )}
@@ -232,14 +228,25 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                             </Button>
                         </div>
                     )}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
 
-                    <div className="flex flex-col gap-3 sm:items-start">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <CalendarDays className="size-4" aria-hidden="true"/>
+
+                            <time dateTime={data.createdAt}>
+                                Joined {new Date(data.createdAt).toLocaleDateString("en-IN", {
+                                    month: "long",
+                                    year: "numeric"
+                                })}
+                            </time>
+                        </div>
+
                         {isOwner ? (
                             <EditProfile currentBio={data.bio} userId={data.userId} />
                         ) : isGuest ? (
                             <Button
                                 variant="outline"
-                                className="w-full rounded-full px-5 sm:w-auto"
+                                className="w-full rounded-full px-5 sm:w-auto h-11"
                                 onClick={()=>navigate("/login")}
                             >
                                 <LogIn className="size-4" />
@@ -255,7 +262,7 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                         ) : (
                             <Button
                                 variant={data.isFollowing ? "outline" : "default"}
-                                className="w-full rounded-full px-5 sm:w-auto sm:min-w-32"
+                                className="w-full rounded-full px-5 sm:w-auto sm:min-w-32 h-11" 
                                 disabled={isBusy || profile.isRefetchError}
                                 onClick={handleFollow}
                             >
@@ -343,11 +350,23 @@ export function ProfilePage({viewerId}: ProfilePageProps){
                     )}
 
                     {posts.data?.length===0 && (
-                        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10">
+                        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-10 text-center">
+
                             <FileText className="size-8 text-muted-foreground" />
                             <p className="text-sm text-muted-foreground">
-                                No posts yet.
+                                {isOwner
+                                    ? "You haven't published any posts yet."
+                                    : "No posts yet."}
                             </p>
+
+                            {isOwner && (
+                                <Link
+                                    to="/write"
+                                    className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                                >
+                                    Write your first post
+                                </Link>
+                            )}
                         </div>
                     )}
 

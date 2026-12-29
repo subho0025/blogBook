@@ -48,7 +48,7 @@ export function EditProfile({currentBio, userId}: EditProfileProps){
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger render={
-                <Button variant="outline" className="w-full rounded-full px-5 sm:w-auto" />
+                <Button variant="outline" className="w-full rounded-full px-5 sm:w-auto h-11" />
             }>
                 <Pencil className="size-4" />
                 Edit Profile
@@ -86,7 +86,7 @@ export function EditProfile({currentBio, userId}: EditProfileProps){
 
                         <Textarea
                             id="bio"
-                            aria-describedby="bio-counter"
+                            aria-describedby={invalid ? "bio-counter bio-error" : "bio-counter"}
                             aria-invalid={invalid}
                             value={bio}
                             onChange={event=>{
@@ -102,8 +102,14 @@ export function EditProfile({currentBio, userId}: EditProfileProps){
                         />
 
                         {invalid && (
-                            <p className="text-xs text-destructive">
-                                Your bio cannot exceed 160 characters.
+                            <p id="bio-error" role="alert" className="text-xs text-destructive">
+                                Remove {bioLength - 160} more {bioLength === 161 ? "character" : "characters"} to save.
+                            </p>
+                        )}
+
+                        {currentBio?.trim() && !bioLength && (
+                            <p role="status" className="text-sm text-muted-foreground">
+                                Saving will remove your bio.
                             </p>
                         )}
 
@@ -124,7 +130,7 @@ export function EditProfile({currentBio, userId}: EditProfileProps){
                             variant="outline"
                             disabled={updateProfile.isPending}
                             onClick={()=>handleOpenChange(false)}
-                            className="h-10 w-full rounded-xl px-5 sm:w-auto"
+                            className="h-11 w-full rounded-xl px-5 sm:w-auto"
                         >
                             Cancel
                         </Button>
@@ -132,7 +138,7 @@ export function EditProfile({currentBio, userId}: EditProfileProps){
                         <Button
                             type="submit"
                             disabled={unchanged || invalid || updateProfile.isPending}
-                            className="h-10 w-full rounded-xl px-5 sm:w-auto"
+                            className="h-11 w-full rounded-xl px-5 sm:w-auto"
                         >
                             {updateProfile.isPending && (
                                 <Loader2 className="size-4 animate-spin" />

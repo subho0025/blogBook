@@ -36,6 +36,10 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
     const hasReplies = comment.replyCount > 0 &&
         !comment.id.startsWith("temp:");
 
+    const threadClass = depth < 2 ? "ml-1 border-l-2 border-primary/20 pl-2 sm:ml-4 sm:pl-4"
+        : depth < 4 ? "sm:ml-4 sm:border-l-2 sm:border-primary/20 sm:pl-4"
+            : "";
+
     const replies = useComments(
         comment.postId,
         comment.id,
@@ -60,7 +64,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
 
                 <div className="min-w-0 flex-1 space-y-2">
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
 
                         {profilePath ? (
                             <Link
@@ -86,10 +90,6 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
                                 You
                             </span>
                         )}
-
-                        <span className="text-muted-foreground/40">
-                            ·
-                        </span>
 
                         <time
                             dateTime={comment.createdAt}
@@ -126,7 +126,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
 
                     </div>
 
-                    <div className={`rounded-xl px-3 py-2.5 ${
+                    <div className={`rounded-xl px-2 py-2.5 ${
                         deleted ? "bg-muted/30" : "bg-muted/50"
                     }`}>
 
@@ -149,7 +149,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
                                 size="sm"
                                 onClick={()=>setReplying(!replying)}
                                 aria-expanded={replying}
-                                className="h-8 gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:text-primary"
+                                className="h-11 gap-1.5 rounded-full px-2 text-xs text-muted-foreground hover:text-primary"
                             >
                                 <MessageCircle className="size-3.5"/>
                                 {replying ? "Cancel reply" : "Reply"}
@@ -160,7 +160,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
                             <Link
                                 to="/login"
                                 state={{postId: comment.postId, fromComments: true}}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:bg-accent hover:text-primary"
+                                className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground hover:bg-accent hover:text-primary"
                             >
                                 <MessageCircle className="size-3.5"/>
                                 Reply
@@ -174,7 +174,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
                                 size="sm"
                                 aria-expanded={expanded}
                                 onClick={()=>setExpanded(!expanded)}
-                                className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                                className="h-11 gap-1.5 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary"
                             >
                                 {expanded
                                     ? <ChevronUp className="size-4"/>
@@ -197,7 +197,12 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
             </div>
 
             {replying && viewerId && (!deleted || pending) && (
-                <div hidden={deleted} className={depth < 4 ? "ml-6" : ""}>
+                <div hidden={deleted} className="space-y-2 sm:ml-6">
+                    <p className="wrap-anywhere text-xs text-muted-foreground">
+                        Replying to {comment.authorUsername
+                            ? `@${comment.authorUsername}`
+                            : author}
+                    </p>
                     <CommentForm
                         key={viewerId}
                         postId={comment.postId}
@@ -213,11 +218,7 @@ export function CommentItem({comment, viewerId, depth = 0}: CommentItemProps){
             )}
 
             {expanded && hasReplies && (
-                <div className={`space-y-4 ${
-                    depth < 4
-                        ? "ml-4 border-l-2 border-border/60 pl-4"
-                        : ""
-                }`}>
+                <div className={`space-y-4 ${threadClass}`}>
 
                     {replies.isLoading && (
                         <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">

@@ -75,7 +75,7 @@ export function CommentActions({comment, viewerId}: CommentActionsProps){
                 <DropdownMenuTrigger
                     aria-label="Comment options"
                     disabled={busy || !canManage}
-                    className="ml-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 data-popup-open:bg-accent"
+                    className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 data-popup-open:bg-accent"
                 >
                     <Ellipsis className="size-4"/>
                 </DropdownMenuTrigger>
@@ -127,10 +127,10 @@ export function CommentActions({comment, viewerId}: CommentActionsProps){
                         )}
                         <DialogFooter>
                             <Button type="button" variant="outline" disabled={busy}
-                                onClick={()=>setAction(null)} className="rounded-full">
+                                onClick={()=>setAction(null)} className="h-11 rounded-full">
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={invalid} className="rounded-full">
+                            <Button type="submit" disabled={invalid} className="h-11 rounded-full">
                                 {update.isPending && <Loader2 className="size-4 motion-safe:animate-spin"/>}
                                 {update.isPending ? "Saving..." : "Save changes"}
                             </Button>
@@ -159,11 +159,11 @@ export function CommentActions({comment, viewerId}: CommentActionsProps){
                         </p>
                     )}
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={busy} className="rounded-full">
+                        <AlertDialogCancel disabled={busy} className="h-11 rounded-full">
                             Cancel
                         </AlertDialogCancel>
                         <Button type="button" variant="destructive" disabled={busy || !canManage}
-                            onClick={handleConfirmDelete} className="rounded-full">
+                            onClick={handleConfirmDelete} className="h-11 rounded-full">
                             {remove.isPending && <Loader2 className="size-4 motion-safe:animate-spin"/>}
                             {remove.isPending ? "Deleting..." : "Delete comment"}
                         </Button>

@@ -63,7 +63,7 @@ export function CommentForm({
                 aria-label={isReply ? "Write a reply" : "Write a comment"}
                 maxLength={2000}
                 disabled={create.isPending}
-                className="min-h-24 resize-none rounded-xl border-border/60 bg-background text-sm leading-relaxed placeholder:text-muted-foreground/70"
+                className="min-h-24 max-h-[40dvh] resize-y rounded-xl border-border/60 bg-background text-base leading-relaxed placeholder:text-muted-foreground/70"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -76,7 +76,7 @@ export function CommentForm({
                     {content.length.toLocaleString()} / 2,000
                 </span>
 
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
 
                     {onCancel && (
                         <Button
@@ -85,7 +85,7 @@ export function CommentForm({
                             size="sm"
                             disabled={create.isPending}
                             onClick={onCancel}
-                            className="rounded-full px-4 text-muted-foreground"
+                            className="h-11 rounded-full px-3 text-muted-foreground"
                         >
                             Cancel
                         </Button>
@@ -95,7 +95,7 @@ export function CommentForm({
                         type="submit"
                         size="sm"
                         disabled={invalid || create.isPending}
-                        className="gap-2 rounded-full px-5 font-medium transition-all"
+                        className="h-11 gap-2 rounded-full px-4 font-medium"
                     >
                         {create.isPending
                             ? <Loader2 className="size-4 animate-spin"/>

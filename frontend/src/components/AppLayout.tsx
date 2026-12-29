@@ -7,7 +7,7 @@ export function AppLayout(props : NavbarProps){
         <div className="min-h-dvh bg-background text-foreground">
             <Navbar {...props} />
 
-            <div className="max-w-6xl mx-auto px-6 py-8">
+            <div className="mx-auto w-full max-w-6xl">
                 <Outlet />
             </div>
         </div>

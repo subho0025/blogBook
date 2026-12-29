@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { BlogBookLogo } from "./BlogBookLogo";
 import { Home, LogOut, Pen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { useMyProfile } from "@/hooks/useProfiles";
+import { ThemeToggle } from "./ThemeToggle";
 
 
 export interface NavbarProps{
@@ -44,10 +45,11 @@ export function Navbar({user, status, onLogout} : NavbarProps){
 
     }
 
-    const iconLinkClass =
-    "flex size-11 shrink-0 items-center justify-center rounded-xl " +
-    "transition-all duration-200 hover:bg-primary/10 " +
-    "hover:text-primary active:scale-95";
+    const navClass =
+    "flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl " +
+    "text-sm font-medium transition-colors hover:bg-primary/10 hover:text-primary " +
+    "aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary " +
+    "focus-visible:ring-2 focus-visible:ring-ring md:px-3";
 
     const userInfo = user && (
         <>
@@ -66,79 +68,79 @@ export function Navbar({user, status, onLogout} : NavbarProps){
 
     return (
         <header className="sticky top-0 z-50 border-b bg-background">
-            <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:px-6 lg:px-8 lg:py-4">
+            <nav aria-label="Main"
+                className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3">
 
                 <Link to="/" aria-label="BlogBook Home"
-                    className="flex min-w-0 shrink items-center max-w-32 sm:max-w-40 lg:max-w-48 [&_svg]:max-w-full [&_svg]:h-auto [&_img]:max-w-full [&_img]:h-auto"
-                >
-                    <BlogBookLogo />
+                    className="flex min-h-11 min-w-0 w-32 items-center sm:w-40">
+                    <BlogBookLogo className="block h-auto w-full text-foreground"/>
                 </Link>
 
-                <div className="ml-auto flex min-w-0 max-w-full items-center gap-1 sm:gap-3 lg:gap-5">
+                <div className="flex shrink-0 items-center text-sm sm:gap-2">
                     {user ? (
                         <>
-                            {/* Home link */}
-                            <Link to="/" aria-label="Home" className={iconLinkClass}>
-                                <Home className="size-5 sm:size-6" />
-                            </Link>
+                            <NavLink to="/" end aria-label="Home" className={navClass}>
+                                <Home className="size-5"/>
+                                <span className="hidden md:inline">Home</span>
+                            </NavLink>
 
-                            {/* Write link */}
-                            <Link to="/write" aria-label="Write a post" className={iconLinkClass}>
-                                <Pen className="size-5 sm:size-6" />
-                            </Link>
+                            <NavLink to="/write" aria-label="Write a post" className={navClass}>
+                                <Pen className="size-5"/>
+                                <span className="hidden md:inline">Write</span>
+                            </NavLink>
 
-                            <div className="h-6 w-px shrink-0 bg-border sm:h-8" />
+                            <div className="mx-1 hidden h-6 w-px bg-border sm:block"/>
 
-                            {/* Username */}
                             {profile.data ? (
-                                <Link
+                                <NavLink
                                     to={`/u/${encodeURIComponent(profile.data.username)}`}
                                     aria-label="My profile"
-                                    className="flex items-center gap-2 rounded-full transition-colors hover:text-primary"
+                                    className={navClass}
                                 >
                                     {userInfo}
-                                </Link>
+                                </NavLink>
                             ) : (
-                                <div className="flex items-center gap-2">
+                                <div className="flex min-w-11 items-center justify-center gap-2 md:px-3">
                                     {userInfo}
                                 </div>
                             )}
 
-                            {/* Logout button */}
-                            <Button type="button" variant="ghost" size="icon"
-                                onClick={handleLogout} disabled={busy}
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={handleLogout}
+                                disabled={busy}
                                 aria-label={busy ? "Logging out" : "Logout"}
-                                className="size-11 shrink-0 rounded-xl text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive active:scale-95"
+                                className="size-11 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             >
-                                <LogOut className="size-5! sm:size-6!" />
+                                <LogOut className="size-5!"/>
                             </Button>
                         </>
                     ) : status ?? (
                         <>
-                            {/* Login link */}
-                            <Link to="/login"
-                                className="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors hover:bg-accent sm:px-4"
-                            >
+                            <Link to="/login" className={navClass + " px-3"}>
                                 Log in
                             </Link>
 
-                            {/* Signup link */}
                             <Link to="/signup"
-                                className="whitespace-nowrap rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:px-4"
-                            >
-                                Sign Up
+                                className="flex h-11 items-center rounded-xl bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90">
+                                Sign up
                             </Link>
                         </>
                     )}
-                </div>
 
-                {/* Logout error */}
-                {error && user && (
-                    <p className="basis-full rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                        {error}
-                    </p>
-                )}
+                    <ThemeToggle />
+                </div>
+                
             </nav>
+
+            {error && user && (
+                <p role="alert"
+                    className="bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
+                    {error}
+                </p>
+            )}
         </header>
     );
 

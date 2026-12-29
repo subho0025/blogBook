@@ -31,7 +31,7 @@ function CommentAnchor(){
 export function PostCard({post, clickable} : PostCardProps){
 
     const count = (post.commentCount ?? 0).toLocaleString("en-IN");
-    const author = post.authorName ?? "Unknown author";
+    const author = post.authorName?.trim() || "Unknown author";
     const profilePath = post.authorUsername
         ? `/u/${encodeURIComponent(post.authorUsername)}`
         : null;
@@ -63,7 +63,7 @@ export function PostCard({post, clickable} : PostCardProps){
                     </Link>
                 ) : avatar}
 
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                     {profilePath ? (
                         <Link to={profilePath}
                             className="relative z-20 block w-fit max-w-full truncate text-sm font-semibold text-foreground hover:text-primary hover:underline sm:text-base"
@@ -76,15 +76,26 @@ export function PostCard({post, clickable} : PostCardProps){
                         </p>
                     )}
 
-                    <p className="text-xs text-muted-foreground sm:text-sm">
-                        {new Date(post.createdAt).toLocaleString("en-IN", {dateStyle: "medium", timeStyle: "short"})}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground sm:text-sm">
+                        {post.authorUsername && (
+                            <span className="max-w-full truncate">
+                                @{post.authorUsername}
+                            </span>
+                        )}
+
+                        <time dateTime={post.createdAt}>
+                            {new Date(post.createdAt).toLocaleString("en-IN", {
+                                dateStyle: "medium",
+                                timeStyle: "short"
+                            })}
+                        </time>
+                    </div>
                 </div>
 
             </CardHeader>
 
             <CardContent className="space-y-4 px-4 sm:px-6">
-                <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-card-foreground sm:text-base">
+                <p className="whitespace-pre-wrap wrap-anywhere text-base leading-7">
                     {post.content}
                 </p>
 
@@ -98,8 +109,9 @@ export function PostCard({post, clickable} : PostCardProps){
 
                 <Link
                     to={`/posts/${encodeURIComponent(post.id)}#comments`}
+                    replace={!clickable}
                     aria-label={`View ${count} ${post.commentCount === 1 ? "comment" : "comments"}`}
-                    className="relative z-20 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative z-20 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <MessageCircle aria-hidden="true" className="size-4"/>
                     <span className="tabular-nums">{count}</span>
