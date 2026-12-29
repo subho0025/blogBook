@@ -47,6 +47,11 @@ blogBook/
 └── assets/          # BlogBook branding
 ```
 
+## Engineering Documentation
+
+- [Architecture and System Flows](docs/flowcharts.md)
+- [Development Journal and Design Decisions](docs/development-journal.md)
+
 ## Getting started
 
 ### Prerequisites
