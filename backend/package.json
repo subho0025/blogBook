@@ -17,6 +17,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@arcjet/inspect": "^1.17.0",
+    "@arcjet/node": "^1.17.0",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "better-auth": "^1.7.30",
     "cloudinary": "^2.12.1",

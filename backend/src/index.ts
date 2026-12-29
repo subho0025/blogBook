@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import { env } from "./lib/env.js";
 
 import { db } from "./db/index.js";
 import { sql } from "drizzle-orm";
@@ -9,18 +9,25 @@ import { auth } from "./lib/auth.js";
 import { profilesRouter } from "./routes/profiles.js";
 import { postsRouter } from "./routes/posts.js";
 import { commentsRouter } from "./routes/comments.js";
-
-dotenv.config();
+import { security } from "./middleware/security.js";
+import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
-const PORT = process.env.PORT;
-
-if(!process.env.CLIENT_URL) throw new Error("CLIENT_URL is required");
+const PORT = env.PORT;
 
 app.use(cors({
-    origin: process.env.CLIENT_URL,
+    origin: env.CLIENT_URL,
     credentials: true
 }));
+
+app.get("/api/health", (req, res)=>{
+    res.status(200).json({
+        success: true,
+        message: "Server is running successfully"
+    });
+});
+
+app.use("/api", security);
 
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
@@ -29,13 +36,6 @@ app.use(express.json());
 app.use("/api/profiles", profilesRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api", commentsRouter);
-
-app.get("/api/health", (req, res)=>{
-    res.status(200).json({
-        success: true,
-        message: "Server is running successfully"
-    });
-});
 
 app.get("/api/health/db", async (req, res)=>{
     try{
@@ -54,6 +54,15 @@ app.get("/api/health/db", async (req, res)=>{
         });
     }
 });
+
+app.use("/api", (req, res)=>{
+    res.status(404).json({
+        code: "ROUTE_NOT_FOUND",
+        message: "The requested API endpoint does not exist."
+    });
+});
+
+app.use(errorHandler);
 
 app.listen(PORT, ()=>{
     console.log(`Server is running on port ${PORT}`);
